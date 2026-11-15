@@ -64,7 +64,7 @@ New-Item -ItemType Directory -Path $pkgDir | Out-Null
 Copy-Item (Join-Path $binDir 'ScreenSplitterIdd.dll') $pkgDir
 # Stamp DriverVer (date + 1.0.0.<build>) into the staged INF.
 $infText = Get-Content (Join-Path $binDir 'ScreenSplitterIdd.inf') -Raw
-$driverVer = 'DriverVer={0},1.0.0.{1}' -f (Get-Date -Format 'MM/dd/yyyy'), $BuildNumber
+$driverVer = 'DriverVer={0},1.0.0.{1}' -f (Get-Date).ToString('MM/dd/yyyy', [Globalization.CultureInfo]::InvariantCulture), $BuildNumber
 $infText = $infText -replace '(?m)^DriverVer=.*$', $driverVer
 Set-Content -Path (Join-Path $pkgDir 'ScreenSplitterIdd.inf') -Value $infText -Encoding Unicode -NoNewline
 Write-Host "Driver build number: $BuildNumber ($driverVer)"
