@@ -458,6 +458,7 @@ public partial class MainWindow : Window
     private async void Autostart_Click(object sender, RoutedEventArgs e)
     {
         bool value = AutostartCheck.IsChecked == true;
+        TrayAutostart.Set(value);
         bool ok = await ((App)Application.Current).UpdateSettingsAsync(s => s.StartWithWindows = value);
         SetStatus(ok
             ? (value ? "Autostart aktiviert: das letzte Layout wird beim PC-Start automatisch geladen." : "Autostart deaktiviert.")
