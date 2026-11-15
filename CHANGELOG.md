@@ -26,3 +26,5 @@ project uses [Semantic Versioning](https://semver.org/).
 - **Installer** (Inno Setup): service, driver (certificate import, optional test signing),
   tray autostart, clean uninstall. Scripts for manual driver installation and test signing.
 - `sstool.exe`: driver install/uninstall/status/test tool without devcon.
+- Automatic software-rendering fallback (WARP) when the GPU driver refuses to create a
+  Direct3D device inside the UMDF host process; reported by `sstool status` and the service.

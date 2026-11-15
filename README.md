@@ -136,6 +136,13 @@ Version 1.0 nicht unterstützt (SDR, 8 Bit).
 Ja. Der Dienst startet den Compositor als SYSTEM in der Konsolensitzung; er folgt dem
 Wechsel zwischen Anmelde-, Sperr- und UAC-Desktop.
 
+**`sstool status` zeigt „Rendering: software“ – was bedeutet das?**
+Manche Grafiktreiber (beobachtet: NVIDIA unter einer Windows-Insider-Version) verweigern das
+Anlegen eines Grafikgeräts im Treiberprozess. ScreenSplitter erkennt das und lässt Windows die
+virtuellen Monitore dann automatisch mit dem Microsoft-Softwarerenderer (WARP) zeichnen. Alles
+funktioniert weiter; nur die Desktop-Komposition der virtuellen Monitore kostet etwas CPU-Leistung.
+Die Ausgabe auf den physischen Bildschirm erfolgt weiterhin über die GPU.
+
 **Wo finde ich Logs?**
 `%ProgramData%\ScreenSplitter\Logs\` (`Service.log`, `Compositor.log`, `App.log`).
 Treiberstatus: `sstool status` im Programmordner.
