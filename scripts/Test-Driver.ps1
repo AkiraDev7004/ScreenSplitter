@@ -31,6 +31,8 @@ if (-not $ss) { throw 'sstool.exe not found.' }
 $log = Join-Path $env:TEMP 'ScreenSplitter-DriverTest.log'
 Start-Transcript -Path $log -Force | Out-Null
 try {
+    & $ss isinstalled
+    if ($LASTEXITCODE) { throw 'ScreenSplitter driver is not installed - run scripts\Install-Driver.ps1 first.' }
     & $ss set @Modes
     if ($LASTEXITCODE) { throw "sstool set failed ($LASTEXITCODE)" }
     Start-Sleep -Seconds 3

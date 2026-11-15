@@ -70,7 +70,8 @@ namespace
     template <typename Fn>
     int ForEachOurDevice(Fn fn)
     {
-        HDEVINFO set = SetupDiGetClassDevsW(&GUID_DEVCLASS_DISPLAY, nullptr, nullptr, 0);
+        // All classes: a device whose driver installation failed has no class yet.
+        HDEVINFO set = SetupDiGetClassDevsW(nullptr, nullptr, nullptr, DIGCF_ALLCLASSES);
         if (set == INVALID_HANDLE_VALUE) return 0;
         int count = 0;
         SP_DEVINFO_DATA data = { sizeof(data) };
@@ -252,6 +253,11 @@ namespace
             }
         }
         SetupDiDestroyDeviceInfoList(set);
+        if (handle == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SUCCESS)
+        {
+            // No device interface present: driver not installed or not started.
+            SetLastError(ERROR_DEVICE_NOT_CONNECTED);
+        }
         return handle;
     }
 
