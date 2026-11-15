@@ -96,6 +96,8 @@ typedef struct _SS_STATUS_OUTPUT
     INT32  LastErrorStatus;   // NTSTATUS / HRESULT of the last failure
     UINT32 LastErrorSlot;     // monitor slot of the last failure
     SS_MONITOR_STATUS Monitors[SS_MAX_MONITORS];
+    UINT32 BuildStamp;        // 4th DriverVer field of the running driver
+    UINT32 Reserved2[3];
 } SS_STATUS_OUTPUT;
 
 // Diagnostic stages reported in SS_STATUS_OUTPUT::LastErrorStage
@@ -107,5 +109,7 @@ typedef struct _SS_STATUS_OUTPUT
 #define SS_STAGE_D3D_DEVICE       5
 #define SS_STAGE_SET_DEVICE       6
 #define SS_STAGE_ADAPTER_INIT     7
+#define SS_STAGE_VALIDATE         8
+#define SS_STAGE_IOCTL_BUFFER     9
 
 #pragma pack(pop)

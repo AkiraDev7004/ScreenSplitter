@@ -226,7 +226,6 @@ void SsWatchdogTimer(WDFTIMER timer)
 void SsDeviceIoControl(WDFDEVICE device, WDFREQUEST request, size_t outputLength, size_t inputLength, ULONG ioControlCode)
 {
     UNREFERENCED_PARAMETER(outputLength);
-    UNREFERENCED_PARAMETER(inputLength);
 
     auto* wrapper = WdfObjectGet_DeviceContextWrapper(device);
     DeviceContext* ctx = wrapper ? wrapper->pContext : nullptr;
@@ -248,6 +247,10 @@ void SsDeviceIoControl(WDFDEVICE device, WDFREQUEST request, size_t outputLength
         if (NT_SUCCESS(status))
         {
             status = ctx->SetMonitors(*input);
+        }
+        else
+        {
+            RecordError(SS_STAGE_IOCTL_BUFFER, status, (UINT)inputLength);
         }
         break;
     }
@@ -643,11 +646,23 @@ static bool IsValidDesc(const SS_MONITOR_DESC& d)
 
 NTSTATUS DeviceContext::SetMonitors(const SS_SET_MONITORS_INPUT& input)
 {
-    if (input.ProtocolVersion != SS_PROTOCOL_VERSION) return STATUS_REVISION_MISMATCH;
-    if (input.MonitorCount > SS_MAX_MONITORS) return STATUS_INVALID_PARAMETER;
+    if (input.ProtocolVersion != SS_PROTOCOL_VERSION)
+    {
+        RecordError(SS_STAGE_VALIDATE, STATUS_REVISION_MISMATCH, 0);
+        return STATUS_REVISION_MISMATCH;
+    }
+    if (input.MonitorCount > SS_MAX_MONITORS)
+    {
+        RecordError(SS_STAGE_VALIDATE, STATUS_INVALID_PARAMETER, input.MonitorCount);
+        return STATUS_INVALID_PARAMETER;
+    }
     for (UINT i = 0; i < input.MonitorCount; ++i)
     {
-        if (!IsValidDesc(input.Monitors[i])) return STATUS_INVALID_PARAMETER;
+        if (!IsValidDesc(input.Monitors[i]))
+        {
+            RecordError(SS_STAGE_VALIDATE, STATUS_INVALID_PARAMETER, i);
+            return STATUS_INVALID_PARAMETER;
+        }
     }
     if (!m_AdapterReady) return STATUS_DEVICE_NOT_READY;
 
@@ -838,6 +853,7 @@ void DeviceContext::FillStatus(SS_STATUS_OUTPUT& out)
     out.LastErrorStage = g_LastErrorStage;
     out.LastErrorStatus = g_LastErrorStatus;
     out.LastErrorSlot = g_LastErrorSlot;
+    out.BuildStamp = SS_DRIVER_BUILD;
 
     std::lock_guard<std::mutex> lock(m_OpLock);
     UINT count = 0;

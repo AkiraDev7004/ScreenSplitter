@@ -56,7 +56,7 @@
       <ConformanceMode>true</ConformanceMode>
       <!-- WDK headers must win over identically named SDK headers -->
       <AdditionalIncludeDirectories>$(SsIddCxInc);$(SsUmdfInc);$(SsWdkUmInc);$(SsWdkSharedInc);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UMDF_VERSION_MAJOR=$(SsUmdfMajor);UMDF_VERSION_MINOR=$(SsUmdfMinor);UMDF_USING_NTSTATUS;IDDCX_VERSION_MAJOR=$(SsIddCxMajor);IDDCX_VERSION_MINOR=$(SsIddCxMinor);IDDCX_MINIMUM_VERSION_REQUIRED=$(SsIddCxMinor);_UNICODE;UNICODE;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>UMDF_VERSION_MAJOR=$(SsUmdfMajor);UMDF_VERSION_MINOR=$(SsUmdfMinor);UMDF_USING_NTSTATUS;IDDCX_VERSION_MAJOR=$(SsIddCxMajor);IDDCX_VERSION_MINOR=$(SsIddCxMinor);IDDCX_MINIMUM_VERSION_REQUIRED=$(SsIddCxMinor);SS_DRIVER_BUILD=$(SsDriverBuild);_UNICODE;UNICODE;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
       <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
       <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>

@@ -36,6 +36,10 @@
 #define SS_DRIVER_VERSION_MAJOR 1
 #define SS_DRIVER_VERSION_MINOR 0
 #define SS_DRIVER_VERSION_PATCH 0
+// Build number, set by build\Package-Driver.ps1 (also used as 4th DriverVer field).
+#ifndef SS_DRIVER_BUILD
+#define SS_DRIVER_BUILD 0
+#endif
 
 namespace ScreenSplitter::Driver
 {

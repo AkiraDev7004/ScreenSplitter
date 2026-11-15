@@ -20,7 +20,11 @@
 param(
     [ValidateSet('Release', 'Debug')]
     [string]$Configuration = 'Release',
-    [string]$CertSubject = 'CN=ScreenSplitter Driver Signing'
+    [string]$CertSubject = 'CN=ScreenSplitter Driver Signing',
+    # 4th field of DriverVer. Must increase with every package so Windows
+    # reliably replaces an installed driver. Default: derived from the clock.
+    [int]$BuildNumber = [int](((Get-Date).ToUniversalTime() - [datetime]'2026-11-01').TotalMinutes / 4) % 65000 + 1,
+    [switch]$NoBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,12 +48,26 @@ if (-not $signtool) {
 }
 if (-not $signtool) { throw 'signtool.exe not found (Windows SDK).' }
 
+# --- Build the driver with the build number ------------------------------------
+if (-not $NoBuild) {
+    $msbuild = & (Join-Path $PSScriptRoot 'Find-MSBuild.ps1')
+    if (-not $msbuild) { throw 'MSBuild with C++ tools not found.' }
+    & $msbuild (Join-Path $root 'src\Driver\ScreenSplitterIdd\ScreenSplitterIdd.vcxproj') -t:Rebuild -nologo -v:minimal `
+        "-p:Configuration=$Configuration" -p:Platform=x64 "-p:SolutionDir=$root\" "-p:SsDriverBuild=$BuildNumber"
+    if ($LASTEXITCODE) { throw "Driver build failed: $LASTEXITCODE" }
+}
+
 # --- Stage files --------------------------------------------------------------
 if (-not (Test-Path (Join-Path $binDir 'ScreenSplitterIdd.dll'))) { throw "Driver not built: $binDir" }
 if (Test-Path $pkgDir) { Remove-Item $pkgDir -Recurse -Force }
 New-Item -ItemType Directory -Path $pkgDir | Out-Null
 Copy-Item (Join-Path $binDir 'ScreenSplitterIdd.dll') $pkgDir
-Copy-Item (Join-Path $binDir 'ScreenSplitterIdd.inf') $pkgDir
+# Stamp DriverVer (date + 1.0.0.<build>) into the staged INF.
+$infText = Get-Content (Join-Path $binDir 'ScreenSplitterIdd.inf') -Raw
+$driverVer = 'DriverVer={0},1.0.0.{1}' -f (Get-Date -Format 'MM/dd/yyyy'), $BuildNumber
+$infText = $infText -replace '(?m)^DriverVer=.*$', $driverVer
+Set-Content -Path (Join-Path $pkgDir 'ScreenSplitterIdd.inf') -Value $infText -Encoding Unicode -NoNewline
+Write-Host "Driver build number: $BuildNumber ($driverVer)"
 
 # --- Certificate ----------------------------------------------------------------
 $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $CertSubject -and $_.NotAfter -gt (Get-Date).AddDays(30) -and $_.HasPrivateKey } |
