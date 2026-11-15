@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Central location of the WDK (from the Microsoft.Windows.WDK.x64 NuGet package)
+  and of the UMDF / IddCx versions the driver targets.
+
+  UMDF 2.25 + IddCx 1.4  ==> Windows 10 version 1903 or newer, Windows 11.
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <SsWdkVersion>10.0.26100.6584</SsWdkVersion>
+    <SsWdkKitVersion>10.0.26100.0</SsWdkKitVersion>
+    <SsNuGetRoot Condition="'$(NUGET_PACKAGES)' != ''">$(NUGET_PACKAGES)</SsNuGetRoot>
+    <SsNuGetRoot Condition="'$(SsNuGetRoot)' == ''">$(UserProfile)\.nuget\packages</SsNuGetRoot>
+    <SsWdkRoot>$(SsNuGetRoot)\microsoft.windows.wdk.x64\$(SsWdkVersion)\c</SsWdkRoot>
+
+    <SsUmdfMajor>2</SsUmdfMajor>
+    <SsUmdfMinor>25</SsUmdfMinor>
+    <SsIddCxMajor>1</SsIddCxMajor>
+    <SsIddCxMinor>4</SsIddCxMinor>
+
+    <SsWdkUmInc>$(SsWdkRoot)\Include\$(SsWdkKitVersion)\um</SsWdkUmInc>
+    <SsWdkSharedInc>$(SsWdkRoot)\Include\$(SsWdkKitVersion)\shared</SsWdkSharedInc>
+    <SsUmdfInc>$(SsWdkRoot)\Include\wdf\umdf\$(SsUmdfMajor).$(SsUmdfMinor)</SsUmdfInc>
+    <SsIddCxInc>$(SsWdkUmInc)\iddcx\$(SsIddCxMajor).$(SsIddCxMinor)</SsIddCxInc>
+    <SsUmdfLib>$(SsWdkRoot)\Lib\wdf\umdf\x64\$(SsUmdfMajor).$(SsUmdfMinor)</SsUmdfLib>
+    <SsIddCxLib>$(SsWdkRoot)\Lib\$(SsWdkKitVersion)\um\x64\iddcx\$(SsIddCxMajor).$(SsIddCxMinor)</SsIddCxLib>
+    <SsWdkBin>$(SsWdkRoot)\bin\$(SsWdkKitVersion)</SsWdkBin>
+  </PropertyGroup>
+</Project>

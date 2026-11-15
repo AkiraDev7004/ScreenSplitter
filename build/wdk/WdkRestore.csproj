@@ -1,0 +1,16 @@
+<!--
+  Helper project: downloads the official WDK/SDK NuGet packages into the
+  NuGet global cache so the driver can be built WITHOUT installing the WDK.
+  Used by build/Build-All.ps1 and the GitHub Actions workflow.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <NoBuild>true</NoBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.Windows.WDK.x64" Version="[10.0.26100.6584]" />
+    <PackageDownload Include="Microsoft.Windows.SDK.CPP" Version="[10.0.26100.6584]" />
+    <PackageDownload Include="Microsoft.Windows.SDK.CPP.x64" Version="[10.0.26100.6584]" />
+  </ItemGroup>
+</Project>

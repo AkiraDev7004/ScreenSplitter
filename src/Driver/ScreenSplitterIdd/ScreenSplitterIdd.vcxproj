@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ScreenSplitter IddCx (UMDF 2) driver.
+
+  This project intentionally builds the driver as a plain DLL with the regular
+  v143 toolset. All WDK headers/libs/tools come from the official
+  Microsoft.Windows.WDK.x64 NuGet package (restored by build\wdk\WdkRestore.csproj),
+  so neither the WDK nor its Visual Studio extension has to be installed.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{8E2D3C41-6F3A-4B57-9A0E-1D2C3B4A5F61}</ProjectGuid>
+    <RootNamespace>ScreenSplitterIdd</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="..\..\..\build\WdkPaths.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <WholeProgramOptimization Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)bin\$(Platform)\$(Configuration)\Driver\</OutDir>
+    <IntDir>$(SolutionDir)obj\$(Platform)\$(Configuration)\$(ProjectName)\</IntDir>
+    <TargetName>ScreenSplitterIdd</TargetName>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <!-- Warnings originating from WDK headers -->
+      <DisableSpecificWarnings>4471;4324;4201;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <!-- WDK headers must win over identically named SDK headers -->
+      <AdditionalIncludeDirectories>$(SsIddCxInc);$(SsUmdfInc);$(SsWdkUmInc);$(SsWdkSharedInc);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>UMDF_VERSION_MAJOR=$(SsUmdfMajor);UMDF_VERSION_MINOR=$(SsUmdfMinor);UMDF_USING_NTSTATUS;IDDCX_VERSION_MAJOR=$(SsIddCxMajor);IDDCX_VERSION_MINOR=$(SsIddCxMinor);IDDCX_MINIMUM_VERSION_REQUIRED=$(SsIddCxMinor);_UNICODE;UNICODE;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+      <ControlFlowGuard>Guard</ControlFlowGuard>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>$(SsUmdfLib)\WdfDriverStubUm.lib;$(SsIddCxLib)\IddCxStub.lib;ntdll.lib;avrt.lib;d3d11.lib;dxgi.lib;kernel32.lib;user32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <OptimizeReferences Condition="'$(Configuration)'=='Release'">true</OptimizeReferences>
+      <EnableCOMDATFolding Condition="'$(Configuration)'=='Release'">true</EnableCOMDATFolding>
+    </Link>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClInclude Include="Driver.h" />
+    <ClInclude Include="..\..\Common\ScreenSplitterIoctl.h" />
+    <ClCompile Include="Driver.cpp" />
+    <ClCompile Include="Edid.cpp" />
+    <ResourceCompile Include="ScreenSplitterIdd.rc" />
+    <None Include="ScreenSplitterIdd.inf" />
+  </ItemGroup>
+
+  <!-- Copy the INF next to the DLL; packaging/signing is done by build\Package-Driver.ps1 -->
+  <Target Name="CopyInf" AfterTargets="Build">
+    <Copy SourceFiles="ScreenSplitterIdd.inf" DestinationFolder="$(OutDir)" SkipUnchangedFiles="false" />
+  </Target>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

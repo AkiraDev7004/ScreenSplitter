@@ -1,0 +1,70 @@
+;
+; ScreenSplitterIdd.inf - ScreenSplitter Indirect Display Driver (IddCx / UMDF 2)
+; Copyright (c) 2026 ScreenSplitter contributors. MIT License.
+;
+
+[Version]
+PnpLockDown=1
+Signature="$Windows NT$"
+ClassGUID={4D36E968-E325-11CE-BFC1-08002BE10318}
+Class=Display
+ClassVer=2.0
+Provider=%ManufacturerName%
+CatalogFile=ScreenSplitterIdd.cat
+DriverVer=11/15/2026,1.0.0.0
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTamd64.10.0...18362
+
+[Standard.NTamd64.10.0...18362]
+%DeviceName%=SsIdd_Install, Root\ScreenSplitterIdd
+
+[SourceDisksNames]
+1=%DiskName%
+
+[SourceDisksFiles]
+ScreenSplitterIdd.dll=1
+
+[DestinationDirs]
+SsIdd_CopyFiles=13
+
+; ---------------------------------------------------------------------------
+[SsIdd_Install.NT]
+CopyFiles=SsIdd_CopyFiles
+Include=WUDFRD.inf
+Needs=WUDFRD.NT
+
+[SsIdd_CopyFiles]
+ScreenSplitterIdd.dll
+
+[SsIdd_Install.NT.hw]
+AddReg=SsIdd_HardwareDeviceSettings
+
+[SsIdd_HardwareDeviceSettings]
+HKR,,"UpperFilters",%REG_MULTI_SZ%,"IndirectKmd"
+HKR,"WUDF","DeviceGroupId",%REG_SZ%,"ScreenSplitterIddGroup"
+; Only SYSTEM and Administrators may control the virtual monitors,
+; interactive users may query the status.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;IU)"
+
+[SsIdd_Install.NT.Services]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.Services
+
+[SsIdd_Install.NT.Wdf]
+UmdfService=ScreenSplitterIdd,SsIdd_UmdfInstall
+UmdfServiceOrder=ScreenSplitterIdd
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+
+[SsIdd_UmdfInstall]
+UmdfLibraryVersion=2.25.0
+ServiceBinary=%13%\ScreenSplitterIdd.dll
+UmdfExtensions=IddCx0102
+
+; ---------------------------------------------------------------------------
+[Strings]
+ManufacturerName="ScreenSplitter"
+DiskName="ScreenSplitter Installation Disk"
+DeviceName="ScreenSplitter Virtual Display Adapter"
+REG_MULTI_SZ=0x00010000
+REG_SZ=0x00000000

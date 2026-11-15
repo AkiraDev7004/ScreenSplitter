@@ -1,0 +1,29 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+*.user
+*.suo
+.vs/
+*.aps
+*.ipch
+*.VC.db
+*.VC.opendb
+*.pdb
+*.ilk
+*.log
+*.tlog
+publish/
+artifacts/
+
+# Signing material (private keys never go into the repository)
+*.pfx
+*.p12
+*.snk
+
+# NuGet
+packages/
+*.nupkg
+project.assets.json
