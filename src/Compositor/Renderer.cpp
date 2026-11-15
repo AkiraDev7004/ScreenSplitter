@@ -408,9 +408,25 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
                         src.HasFrame = true;
                     }
                 }
+                ++m_FramesCaptured;
             }
         }
         src.Duplication->ReleaseFrame();
+    }
+
+    void Renderer::LogStats()
+    {
+        ULONGLONG now = GetTickCount64();
+        if (m_StatsStart == 0) { m_StatsStart = now; return; }
+        if (now - m_StatsStart < 10000) return;
+        double secs = (now - m_StatsStart) / 1000.0;
+        UINT withFrame = 0;
+        for (const auto& s : m_Sources) if (s->HasFrame) ++withFrame;
+        SS_INFO(L"Stats: %.1f fps presented, %.1f captured frames/s, %u/%zu monitors have content, cursor %s",
+                m_FramesPresented / secs, m_FramesCaptured / secs, withFrame, m_Sources.size(), m_Cursor.Visible ? L"visible" : L"hidden");
+        m_StatsStart = now;
+        m_FramesPresented = 0;
+        m_FramesCaptured = 0;
     }
 
     // ------------------------------------------------------------------ cursor
@@ -612,6 +628,8 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
             m_DeviceLost = true;
             return false;
         }
+        ++m_FramesPresented;
+        LogStats();
         return true;
     }
 }

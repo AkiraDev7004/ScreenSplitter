@@ -19,7 +19,8 @@ public sealed record DriverMonitorStatus(
 
 public sealed record DriverStatus(
     string Version, uint BuildStamp, bool AdapterReady, bool WatchdogEnabled,
-    uint LastErrorStage, int LastErrorStatus, uint LastErrorDetail, IReadOnlyList<DriverMonitorStatus> Monitors);
+    uint LastErrorStage, int LastErrorStatus, uint LastErrorDetail, IReadOnlyList<DriverMonitorStatus> Monitors,
+    bool SoftwareRendering);
 
 public sealed class DriverClient
 {
@@ -143,7 +144,8 @@ public sealed class DriverClient
         }
         int buildOffset = StatusHeaderSize + MaxMonitors * MonitorStatusSize;
         uint build = returned >= buildOffset + 4 ? U(buildOffset) : 0;
-        return new DriverStatus($"{U(4)}.{U(8)}.{U(12)}", build, U(16) != 0, U(24) != 0, U(28), I(32), U(36), monitors);
+        bool software = returned >= buildOffset + 8 && U(buildOffset + 4) != 0;
+        return new DriverStatus($"{U(4)}.{U(8)}.{U(12)}", build, U(16) != 0, U(24) != 0, U(28), I(32), U(36), monitors, software);
     }
 
     private static class Native

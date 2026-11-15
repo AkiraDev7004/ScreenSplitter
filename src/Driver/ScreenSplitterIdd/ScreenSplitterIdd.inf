@@ -26,7 +26,8 @@ DriverVer=11/15/2026,1.0.0.0
 ScreenSplitterIdd.dll=1
 
 [DestinationDirs]
-SsIdd_CopyFiles=13
+; Same location as the reference IddCx drivers: System32\drivers\UMDF
+SsIdd_CopyFiles=12,UMDF
 
 ; ---------------------------------------------------------------------------
 [SsIdd_Install.NT]
@@ -43,9 +44,12 @@ AddReg=SsIdd_HardwareDeviceSettings
 [SsIdd_HardwareDeviceSettings]
 HKR,,"UpperFilters",%REG_MULTI_SZ%,"IndirectKmd"
 HKR,"WUDF","DeviceGroupId",%REG_SZ%,"ScreenSplitterIddGroup"
-; Only SYSTEM and Administrators may control the virtual monitors,
-; interactive users may query the status.
-HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;IU)"
+; Device security. The UMDF host process runs as LocalService with the
+; "USER MODE DRIVERS" SID (S-1-5-84-0-0-0-0-0); both MUST have access,
+; otherwise Direct3D device creation inside the host fails (E_OUTOFMEMORY).
+; Interactive users may query status / control monitors (the service is the
+; normal controller). Written explicitly so updates replace older descriptors.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;LS)(A;;GA;;;S-1-5-84-0-0-0-0-0)(A;;GRGW;;;IU)"
 
 [SsIdd_Install.NT.Services]
 Include=WUDFRD.inf
@@ -58,7 +62,7 @@ UmdfKernelModeClientPolicy=AllowKernelModeClients
 
 [SsIdd_UmdfInstall]
 UmdfLibraryVersion=2.25.0
-ServiceBinary=%13%\ScreenSplitterIdd.dll
+ServiceBinary=%12%\UMDF\ScreenSplitterIdd.dll
 UmdfExtensions=IddCx0102
 
 ; ---------------------------------------------------------------------------

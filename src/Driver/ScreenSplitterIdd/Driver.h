@@ -158,6 +158,7 @@ namespace ScreenSplitter::Driver
         // Mode lookup used by the IddCx parse/query callbacks.
         static bool LookupSlotMode(UINT slot, SS_MONITOR_DESC& desc);
         void OnMonitorDestroyed(UINT slot);
+        void OnRenderDeviceFailure(LUID failedAdapter);
 
         static DeviceContext* Instance() { return s_Instance; }
 
@@ -176,6 +177,9 @@ namespace ScreenSplitter::Driver
         std::atomic<bool> m_WatchdogEnabled{ false };
         std::atomic<ULONGLONG> m_LastHeartbeat{ 0 };
         WDFTIMER m_WatchdogTimer = nullptr;
+
+        std::atomic<UINT> m_RenderFailures{ 0 };
+        std::atomic<bool> m_SoftwareFallback{ false };
 
         static DeviceContext* s_Instance;
     };

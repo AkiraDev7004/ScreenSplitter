@@ -99,5 +99,11 @@ namespace ss
         std::map<LONGLONG, std::pair<ComPtr<ID3D11Device>, ComPtr<ID3D11DeviceContext>>> m_CaptureDevices;
         std::vector<std::unique_ptr<CaptureSource>> m_Sources;
         CursorState m_Cursor;
+
+        // statistics (logged every 10 s)
+        ULONGLONG m_StatsStart = 0;
+        UINT m_FramesPresented = 0;
+        UINT m_FramesCaptured = 0;
+        void LogStats();
     };
 }

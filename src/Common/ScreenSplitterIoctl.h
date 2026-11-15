@@ -100,7 +100,8 @@ typedef struct _SS_STATUS_OUTPUT
     UINT32 LastErrorSlot;     // monitor slot of the last failure
     SS_MONITOR_STATUS Monitors[SS_MAX_MONITORS];
     UINT32 BuildStamp;        // 4th DriverVer field of the running driver
-    UINT32 Reserved2[3];
+    UINT32 SoftwareRendering; // 1 = GPU refused, virtual monitors rendered by WARP
+    UINT32 Reserved2[2];
 } SS_STATUS_OUTPUT;
 
 // Diagnostic stages reported in SS_STATUS_OUTPUT::LastErrorStage

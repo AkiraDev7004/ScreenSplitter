@@ -574,6 +574,15 @@ void MonitorContext::AssignSwapChain(IDDCX_SWAPCHAIN swapChain, LUID renderAdapt
     {
         // detail = (failed step << 16) | slot
         RecordError(SS_STAGE_D3D_DEVICE, hr, (device->FailedStep << 16) | Slot);
+
+        // Some GPU drivers refuse to create a D3D device inside the UMDF host
+        // process. After repeated failures switch the virtual monitors to the
+        // Microsoft software renderer (WARP) so they still work.
+        if (auto* ctx = DeviceContext::Instance())
+        {
+            ctx->OnRenderDeviceFailure(renderAdapter);
+        }
+
         // Deleting the swap chain makes the OS retry with a new one.
         WdfObjectDelete((WDFOBJECT)swapChain);
         m_SwapChainActive = false;
@@ -850,6 +859,27 @@ NTSTATUS DeviceContext::SetRenderAdapter(const SS_RENDER_ADAPTER_INPUT& input)
     return STATUS_SUCCESS;
 }
 
+void DeviceContext::OnRenderDeviceFailure(LUID failedAdapter)
+{
+    if (m_SoftwareFallback) return;
+    if (++m_RenderFailures < 3 || !m_Adapter) return;
+
+    ComPtr<IDXGIFactory4> factory;
+    ComPtr<IDXGIAdapter1> warp;
+    if (FAILED(CreateDXGIFactory2(0, IID_PPV_ARGS(&factory))) || FAILED(factory->EnumWarpAdapter(IID_PPV_ARGS(&warp)))) return;
+
+    DXGI_ADAPTER_DESC1 desc{};
+    warp->GetDesc1(&desc);
+    if (desc.AdapterLuid.LowPart == failedAdapter.LowPart && desc.AdapterLuid.HighPart == failedAdapter.HighPart) return;
+
+    IDARG_IN_ADAPTERSETRENDERADAPTER args = {};
+    args.PreferredRenderAdapter = desc.AdapterLuid;
+    IddCxAdapterSetRenderAdapter(m_Adapter, &args);
+    m_SoftwareFallback = true;
+    Trace(L"GPU %08X:%08X refused device creation - falling back to software rendering (WARP %08X:%08X)",
+          failedAdapter.HighPart, failedAdapter.LowPart, desc.AdapterLuid.HighPart, desc.AdapterLuid.LowPart);
+}
+
 void DeviceContext::Heartbeat()
 {
     m_LastHeartbeat = GetTickCount64();
@@ -884,6 +914,7 @@ void DeviceContext::FillStatus(SS_STATUS_OUTPUT& out)
     out.LastErrorStatus = g_LastErrorStatus;
     out.LastErrorSlot = g_LastErrorSlot;
     out.BuildStamp = SS_DRIVER_BUILD;
+    out.SoftwareRendering = m_SoftwareFallback ? 1 : 0;
 
     std::lock_guard<std::mutex> lock(m_OpLock);
     UINT count = 0;
