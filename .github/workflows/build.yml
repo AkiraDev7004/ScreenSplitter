@@ -1,0 +1,43 @@
+# Builds driver, compositor, tools, GUI, service, runs tests and creates the
+# installer. A temporary self-signed certificate is generated on the runner;
+# for official releases sign with your own certificate.
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build all
+        shell: pwsh
+        run: |
+          $version = '1.0.0'
+          if ('${{ github.ref_type }}' -eq 'tag') { $version = '${{ github.ref_name }}'.TrimStart('v') }
+          ./build/Build-All.ps1 -OutputDir "${{ github.workspace }}/artifacts/release" -Version $version -BuildNumber ${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenSplitter
+          path: artifacts/release/*
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/release/*
+          generate_release_notes: true
