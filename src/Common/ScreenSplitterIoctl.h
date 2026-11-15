@@ -92,8 +92,20 @@ typedef struct _SS_STATUS_OUTPUT
     UINT32 AdapterReady;      // 1 once IddCx adapter init finished
     UINT32 MonitorCount;
     UINT32 WatchdogEnabled;
-    UINT32 Reserved;
+    UINT32 LastErrorStage;    // SS_STAGE_* of the last failure (0 = none)
+    INT32  LastErrorStatus;   // NTSTATUS / HRESULT of the last failure
+    UINT32 LastErrorSlot;     // monitor slot of the last failure
     SS_MONITOR_STATUS Monitors[SS_MAX_MONITORS];
 } SS_STATUS_OUTPUT;
+
+// Diagnostic stages reported in SS_STATUS_OUTPUT::LastErrorStage
+#define SS_STAGE_NONE             0
+#define SS_STAGE_MONITOR_CREATE   1
+#define SS_STAGE_MONITOR_ARRIVAL  2
+#define SS_STAGE_PARSE_EDID       3
+#define SS_STAGE_QUERY_MODES      4
+#define SS_STAGE_D3D_DEVICE       5
+#define SS_STAGE_SET_DEVICE       6
+#define SS_STAGE_ADAPTER_INIT     7
 
 #pragma pack(pop)

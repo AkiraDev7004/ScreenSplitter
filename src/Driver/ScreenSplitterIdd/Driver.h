@@ -44,6 +44,10 @@ namespace ScreenSplitter::Driver
     // ------------------------------------------------------------------
     void Trace(_In_z_ _Printf_format_string_ const wchar_t* fmt, ...);
 
+    // Remembers the last failure so it can be reported via IOCTL_SS_GET_STATUS
+    // (debug output of WUDFHost is hard to capture on end-user machines).
+    void RecordError(UINT stage, LONG status, UINT slot);
+
     // ------------------------------------------------------------------
     // Wraps a D3D11 device created on the adapter the OS renders on.
     // ------------------------------------------------------------------

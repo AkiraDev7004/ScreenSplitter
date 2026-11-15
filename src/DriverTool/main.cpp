@@ -281,6 +281,13 @@ namespace
         wprintf(L"Driver version : %u.%u.%u (protocol %u)\n", out.DriverVersionMajor, out.DriverVersionMinor, out.DriverVersionPatch, out.ProtocolVersion);
         wprintf(L"Adapter ready  : %s\n", out.AdapterReady ? L"yes" : L"no");
         wprintf(L"Watchdog       : %s\n", out.WatchdogEnabled ? L"enabled" : L"disabled");
+        if (out.LastErrorStage != SS_STAGE_NONE)
+        {
+            static const wchar_t* stages[] = { L"none", L"IddCxMonitorCreate", L"IddCxMonitorArrival", L"ParseMonitorDescription",
+                                               L"QueryTargetModes", L"D3D device", L"IddCxSwapChainSetDevice", L"Adapter init" };
+            const wchar_t* stage = out.LastErrorStage < ARRAYSIZE(stages) ? stages[out.LastErrorStage] : L"?";
+            wprintf(L"Last error     : %s status=0x%08X slot=%u\n", stage, (unsigned)out.LastErrorStatus, out.LastErrorSlot + 1);
+        }
         wprintf(L"Monitors       : %u\n", out.MonitorCount);
         for (UINT i = 0; i < out.MonitorCount && i < SS_MAX_MONITORS; ++i)
         {

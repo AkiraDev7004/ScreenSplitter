@@ -45,6 +45,18 @@ namespace ScreenSplitter::Driver
         wcscat_s(buffer, L"\n");
         OutputDebugStringW(buffer);
     }
+
+    static std::atomic<UINT> g_LastErrorStage{ SS_STAGE_NONE };
+    static std::atomic<LONG> g_LastErrorStatus{ 0 };
+    static std::atomic<UINT> g_LastErrorSlot{ 0 };
+
+    void RecordError(UINT stage, LONG status, UINT slot)
+    {
+        g_LastErrorStatus = status;
+        g_LastErrorSlot = slot;
+        g_LastErrorStage = stage;
+        Trace(L"Error stage=%u status=0x%08X slot=%u", stage, (unsigned)status, slot);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -58,7 +70,9 @@ static IDDCX_MONITOR_MODE CreateMonitorMode(UINT width, UINT height, UINT refres
     auto& s = mode.MonitorVideoSignalInfo;
     s.totalSize.cx = s.activeSize.cx = width;
     s.totalSize.cy = s.activeSize.cy = height;
-    s.AdditionalSignalInfo.vSyncFreqDivider = 1;
+    // Monitor modes MUST use vSyncFreqDivider = 0 (target modes use 1),
+    // otherwise IddCx rejects the description with STATUS_INVALID_PARAMETER.
+    s.AdditionalSignalInfo.vSyncFreqDivider = 0;
     s.AdditionalSignalInfo.videoStandard = 255;
     s.vSyncFreq.Numerator = refresh;
     s.vSyncFreq.Denominator = 1;
@@ -299,6 +313,7 @@ NTSTATUS SsParseMonitorDescription(const IDARG_IN_PARSEMONITORDESCRIPTION* pInAr
         !DeviceContext::LookupSlotMode(slot, desc))
     {
         Trace(L"ParseMonitorDescription: unknown EDID");
+        RecordError(SS_STAGE_PARSE_EDID, STATUS_INVALID_PARAMETER, slot);
         return STATUS_INVALID_PARAMETER;
     }
 
@@ -358,6 +373,7 @@ NTSTATUS SsMonitorQueryModes(IDDCX_MONITOR monitorObject, const IDARG_IN_QUERYTA
     }
     if (!found)
     {
+        RecordError(SS_STAGE_QUERY_MODES, STATUS_INVALID_PARAMETER, 0);
         return STATUS_INVALID_PARAMETER;
     }
 
@@ -460,6 +476,7 @@ void SwapChainProcessor::RunCore()
     if (FAILED(hr))
     {
         Trace(L"IddCxSwapChainSetDevice failed 0x%08X", hr);
+        RecordError(SS_STAGE_SET_DEVICE, hr, 0);
         return;
     }
 
@@ -523,7 +540,7 @@ void MonitorContext::AssignSwapChain(IDDCX_SWAPCHAIN swapChain, LUID renderAdapt
     HRESULT hr = device->Init();
     if (FAILED(hr))
     {
-        Trace(L"Slot %u: D3D device init failed 0x%08X", Slot, hr);
+        RecordError(SS_STAGE_D3D_DEVICE, hr, Slot);
         // Deleting the swap chain makes the OS retry with a new one.
         WdfObjectDelete((WDFOBJECT)swapChain);
         m_SwapChainActive = false;
@@ -604,6 +621,7 @@ NTSTATUS DeviceContext::InitAdapter()
 void DeviceContext::OnAdapterInitFinished(NTSTATUS status)
 {
     Trace(L"Adapter init finished status=0x%08X", status);
+    if (!NT_SUCCESS(status)) RecordError(SS_STAGE_ADAPTER_INIT, status, 0);
     m_AdapterReady = NT_SUCCESS(status);
 }
 
@@ -709,7 +727,7 @@ NTSTATUS DeviceContext::CreateMonitorInSlot(UINT slot, const SS_MONITOR_DESC& de
     NTSTATUS status = IddCxMonitorCreate(m_Adapter, &create, &createOut);
     if (!NT_SUCCESS(status))
     {
-        Trace(L"Slot %u: IddCxMonitorCreate failed 0x%08X", slot, status);
+        RecordError(SS_STAGE_MONITOR_CREATE, status, slot);
         return status;
     }
 
@@ -730,7 +748,7 @@ NTSTATUS DeviceContext::CreateMonitorInSlot(UINT slot, const SS_MONITOR_DESC& de
     status = IddCxMonitorArrival(createOut.MonitorObject, &arrival);
     if (!NT_SUCCESS(status))
     {
-        Trace(L"Slot %u: IddCxMonitorArrival failed 0x%08X", slot, status);
+        RecordError(SS_STAGE_MONITOR_ARRIVAL, status, slot);
         s.Present = false;
         s.Monitor = nullptr;
         WdfObjectDelete(createOut.MonitorObject);
@@ -817,6 +835,9 @@ void DeviceContext::FillStatus(SS_STATUS_OUTPUT& out)
     out.DriverVersionPatch = SS_DRIVER_VERSION_PATCH;
     out.AdapterReady = m_AdapterReady ? 1 : 0;
     out.WatchdogEnabled = m_WatchdogEnabled ? 1 : 0;
+    out.LastErrorStage = g_LastErrorStage;
+    out.LastErrorStatus = g_LastErrorStatus;
+    out.LastErrorSlot = g_LastErrorSlot;
 
     std::lock_guard<std::mutex> lock(m_OpLock);
     UINT count = 0;
