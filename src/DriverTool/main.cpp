@@ -341,6 +341,38 @@ namespace
         return kExitOk;
     }
 
+    // Diagnostics: ask IddCx to render the virtual monitors on a specific GPU (LUID as hex, e.g. 0000BD78).
+    int SetRenderAdapter(const wchar_t* luidText)
+    {
+        unsigned long long luid = 0;
+        if (swscanf_s(luidText, L"%llx", &luid) != 1)
+        {
+            fwprintf(stderr, L"ERROR: invalid LUID '%s'\n", luidText);
+            return kExitUsage;
+        }
+        SS_RENDER_ADAPTER_INPUT in = {};
+        in.ProtocolVersion = SS_PROTOCOL_VERSION;
+        in.LowPart = (UINT32)(luid & 0xFFFFFFFF);
+        in.HighPart = (INT32)(luid >> 32);
+        HANDLE h = OpenDriver(GENERIC_READ | GENERIC_WRITE);
+        if (h == INVALID_HANDLE_VALUE)
+        {
+            PrintLastError(L"Opening the ScreenSplitter driver (run as administrator)");
+            return kExitError;
+        }
+        DWORD bytes = 0;
+        BOOL ok = DeviceIoControl(h, IOCTL_SS_SET_RENDER_ADAPTER, &in, sizeof(in), nullptr, 0, &bytes, nullptr);
+        DWORD err = GetLastError();
+        CloseHandle(h);
+        if (!ok)
+        {
+            PrintLastError(L"IOCTL_SS_SET_RENDER_ADAPTER", err);
+            return kExitError;
+        }
+        wprintf(L"Preferred render adapter set to %08X:%08X.\n", in.HighPart, in.LowPart);
+        return kExitOk;
+    }
+
     void Usage()
     {
         wprintf(L"ScreenSplitter driver tool 1.0.0\n\n"
@@ -349,7 +381,8 @@ namespace
                 L"  sstool status\n"
                 L"  sstool set <W>x<H>[@Hz] [<W>x<H>[@Hz] ...]   (test only, no watchdog)\n"
                 L"  sstool clear\n"
-                L"  sstool isinstalled\n");
+                L"  sstool isinstalled\n"
+                L"  sstool renderadapter <LUID hex>              (diagnostics)\n");
     }
 }
 
@@ -367,6 +400,7 @@ int wmain(int argc, wchar_t** argv)
     if (_wcsicmp(cmd, L"status") == 0) return Status();
     if (_wcsicmp(cmd, L"set") == 0 && argc >= 3) return SetMonitors(argc - 2, argv + 2);
     if (_wcsicmp(cmd, L"clear") == 0) return SetMonitors(0, nullptr);
+    if (_wcsicmp(cmd, L"renderadapter") == 0 && argc == 3) return SetRenderAdapter(argv[2]);
     if (_wcsicmp(cmd, L"isinstalled") == 0) return IsDeviceInstalled() ? kExitOk : kExitError;
 
     Usage();

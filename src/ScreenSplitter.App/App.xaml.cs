@@ -257,7 +257,7 @@ public partial class App : Application
     {
         var response = await _service.TrySendAsync(
             new ServiceRequest { Command = ServiceCommands.Apply, Layout = layout, ConfirmSeconds = ConfirmSeconds },
-            TimeSpan.FromSeconds(45));
+            TimeSpan.FromSeconds(120));
 
         if (response == null)
         {
@@ -300,7 +300,7 @@ public partial class App : Application
 
     private async Task SendSimpleAsync(string command, string successMessage)
     {
-        var response = await _service.TrySendAsync(new ServiceRequest { Command = command }, TimeSpan.FromSeconds(45));
+        var response = await _service.TrySendAsync(new ServiceRequest { Command = command }, TimeSpan.FromSeconds(120));
         if (response == null) ShowBalloon("Dienst nicht erreichbar.", Forms.ToolTipIcon.Error);
         else if (!response.Ok) ShowBalloon(response.Error ?? "Fehler", Forms.ToolTipIcon.Error);
         else ShowBalloon(successMessage);
