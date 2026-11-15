@@ -294,8 +294,9 @@ namespace
         for (UINT i = 0; i < out.MonitorCount && i < SS_MAX_MONITORS; ++i)
         {
             const auto& m = out.Monitors[i];
-            wprintf(L"  #%u  %ux%u@%u  target=%u  adapter=%08X:%08X  swapchain=%s\n", i + 1, m.Width, m.Height, m.RefreshHz,
-                    m.OsTargetId, m.AdapterLuidHigh, m.AdapterLuidLow, m.SwapChainActive ? L"active" : L"idle");
+            wprintf(L"  #%u  %ux%u@%u  target=%u  adapter=%08X:%08X  swapchain=%s  render=%08X:%08X  assigns=%u  hr=0x%08X\n",
+                    i + 1, m.Width, m.Height, m.RefreshHz, m.OsTargetId, m.AdapterLuidHigh, m.AdapterLuidLow,
+                    m.SwapChainActive ? L"active" : L"idle", m.RenderLuidHigh, m.RenderLuidLow, m.AssignCount, (unsigned)m.LastResult);
         }
         return kExitOk;
     }

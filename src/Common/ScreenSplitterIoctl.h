@@ -80,7 +80,10 @@ typedef struct _SS_MONITOR_STATUS
     UINT32 AdapterLuidLow;
     INT32  AdapterLuidHigh;
     UINT32 SwapChainActive;   // 1 while the OS renders to this monitor
-    UINT32 Reserved;
+    UINT32 RenderLuidLow;     // GPU the OS renders this monitor on
+    INT32  RenderLuidHigh;
+    UINT32 AssignCount;       // number of swap chain assignments (diagnostics)
+    INT32  LastResult;        // HRESULT of the last swap chain setup
 } SS_MONITOR_STATUS;
 
 typedef struct _SS_STATUS_OUTPUT

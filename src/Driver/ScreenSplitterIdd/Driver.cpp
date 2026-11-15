@@ -413,14 +413,39 @@ Direct3DDevice::Direct3DDevice(LUID adapterLuid) : AdapterLuid(adapterLuid) {}
 
 HRESULT Direct3DDevice::Init()
 {
+    FailedStep = 1;
     HRESULT hr = CreateDXGIFactory2(0, IID_PPV_ARGS(&DxgiFactory));
     if (FAILED(hr)) return hr;
 
+    FailedStep = 2;
     hr = DxgiFactory->EnumAdapterByLuid(AdapterLuid, IID_PPV_ARGS(&Adapter));
     if (FAILED(hr)) return hr;
 
-    hr = D3D11CreateDevice(Adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                           nullptr, 0, D3D11_SDK_VERSION, &Device, nullptr, &DeviceContext);
+    // Several attempts: some GPU drivers reject particular flag / feature
+    // level combinations inside the restricted UMDF host process.
+    static const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
+                                                D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
+    struct Attempt { UINT Flags; const D3D_FEATURE_LEVEL* Levels; UINT LevelCount; };
+    const Attempt attempts[] = {
+        { D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0 },
+        { D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS, nullptr, 0 },
+        { D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, ARRAYSIZE(levels) },
+        { 0, nullptr, 0 },
+    };
+    for (UINT i = 0; i < ARRAYSIZE(attempts); ++i)
+    {
+        FailedStep = 3 + i;
+        Device.Reset();
+        DeviceContext.Reset();
+        hr = D3D11CreateDevice(Adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, attempts[i].Flags,
+                               attempts[i].Levels, attempts[i].LevelCount, D3D11_SDK_VERSION, &Device, nullptr, &DeviceContext);
+        if (SUCCEEDED(hr))
+        {
+            FailedStep = 0;
+            return hr;
+        }
+        Trace(L"D3D11CreateDevice attempt %u failed 0x%08X", i + 1, hr);
+    }
     return hr;
 }
 
@@ -539,11 +564,16 @@ void MonitorContext::AssignSwapChain(IDDCX_SWAPCHAIN swapChain, LUID renderAdapt
 {
     m_ProcessingThread.reset();
 
+    m_RenderAdapter = renderAdapter;
+    ++m_AssignCount;
+
     auto device = std::make_shared<Direct3DDevice>(renderAdapter);
     HRESULT hr = device->Init();
+    m_LastResult = hr;
     if (FAILED(hr))
     {
-        RecordError(SS_STAGE_D3D_DEVICE, hr, Slot);
+        // detail = (failed step << 16) | slot
+        RecordError(SS_STAGE_D3D_DEVICE, hr, (device->FailedStep << 16) | Slot);
         // Deleting the swap chain makes the OS retry with a new one.
         WdfObjectDelete((WDFOBJECT)swapChain);
         m_SwapChainActive = false;
@@ -869,7 +899,15 @@ void DeviceContext::FillStatus(SS_STATUS_OUTPUT& out)
         m.AdapterLuidLow = s.OsAdapterLuid.LowPart;
         m.AdapterLuidHigh = s.OsAdapterLuid.HighPart;
         auto* wrapper = WdfObjectGet_MonitorContextWrapper(s.Monitor);
-        m.SwapChainActive = (wrapper && wrapper->pContext && wrapper->pContext->IsSwapChainActive()) ? 1 : 0;
+        if (wrapper && wrapper->pContext)
+        {
+            auto* mc = wrapper->pContext;
+            m.SwapChainActive = mc->IsSwapChainActive() ? 1 : 0;
+            m.RenderLuidLow = mc->RenderAdapter().LowPart;
+            m.RenderLuidHigh = mc->RenderAdapter().HighPart;
+            m.AssignCount = mc->AssignCount();
+            m.LastResult = mc->LastResult();
+        }
     }
     out.MonitorCount = count;
 }

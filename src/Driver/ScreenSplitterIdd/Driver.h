@@ -61,6 +61,7 @@ namespace ScreenSplitter::Driver
         HRESULT Init();
 
         LUID AdapterLuid;
+        UINT FailedStep = 0;   // diagnostics: 1 factory, 2 adapter, 3+ device attempts
         Microsoft::WRL::ComPtr<IDXGIFactory5> DxgiFactory;
         Microsoft::WRL::ComPtr<IDXGIAdapter1> Adapter;
         Microsoft::WRL::ComPtr<ID3D11Device> Device;
@@ -106,6 +107,9 @@ namespace ScreenSplitter::Driver
         void AssignSwapChain(IDDCX_SWAPCHAIN swapChain, LUID renderAdapter, HANDLE newFrameEvent);
         void UnassignSwapChain();
         bool IsSwapChainActive() const { return m_SwapChainActive.load(); }
+        LUID RenderAdapter() const { return m_RenderAdapter; }
+        UINT AssignCount() const { return m_AssignCount.load(); }
+        LONG LastResult() const { return m_LastResult.load(); }
 
         const UINT Slot;
 
@@ -113,6 +117,9 @@ namespace ScreenSplitter::Driver
         IDDCX_MONITOR m_Monitor;
         std::unique_ptr<SwapChainProcessor> m_ProcessingThread;
         std::atomic<bool> m_SwapChainActive{ false };
+        LUID m_RenderAdapter{};
+        std::atomic<UINT> m_AssignCount{ 0 };
+        std::atomic<LONG> m_LastResult{ 0 };
     };
 
     // ------------------------------------------------------------------

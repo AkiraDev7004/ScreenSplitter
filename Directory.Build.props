@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared settings for all .NET projects -->
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Company>ScreenSplitter contributors</Company>
+    <Product>ScreenSplitter</Product>
+    <Copyright>Copyright (c) 2026 ScreenSplitter contributors. MIT License.</Copyright>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)bin\dotnet\$(MSBuildProjectName)\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj\dotnet\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>
