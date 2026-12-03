@@ -77,7 +77,7 @@ public partial class App : Application
                 try
                 {
                     await Task.Delay(1500);
-                    _window.RunRenderTest(output);
+                    _window.RunRenderTest(output, documentation: e.Args.Any(a => a.Equals("--docs", StringComparison.OrdinalIgnoreCase)));
                 }
                 catch (Exception ex)
                 {

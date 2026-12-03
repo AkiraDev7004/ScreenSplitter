@@ -18,6 +18,9 @@
 #ifndef StagingDir
   #define StagingDir "..\artifacts\staging"
 #endif
+#ifndef CertThumbprint
+  #define CertThumbprint "0000000000000000000000000000000000000000"
+#endif
 #ifndef OutputDir
   #define OutputDir "..\artifacts"
 #endif
@@ -91,6 +94,7 @@ Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\ScreenSplitter.exe"
+Name: "{group}\{#AppName} Bedienungsanleitung"; Filename: "{app}\docs\USAGE.md"
 Name: "{group}\{#AppName} deinstallieren"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\ScreenSplitter.exe"; Tasks: desktopicon
 
@@ -150,15 +154,37 @@ begin
   SaveStringToFile(FileName, Json, False);
 end;
 
+// True if the driver certificate (thumbprint from the build) is in LocalMachine\<Store>.
+function CertPresent(const Store: String): Boolean;
+begin
+  Result := Exec2(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "if (Test-Path ''Cert:\LocalMachine\' + Store + '\{#CertThumbprint}'') { exit 0 } else { exit 1 }"') = 0;
+end;
+
+// Imports the certificate only where it is missing. /NOCERT skips the import
+// completely (for environments that distribute the certificate by policy).
+procedure ImportCertificate();
+var
+  Cer: String;
+begin
+  if ExpandConstant('{param:NOCERT|0}') <> '0' then
+  begin
+    Log('Certificate import skipped (/NOCERT)');
+    exit;
+  end;
+  Cer := ExpandConstant('{app}\Driver\ScreenSplitter.cer');
+  if not CertPresent('Root') then
+    Exec2(ExpandConstant('{sys}\certutil.exe'), '-f -addstore Root "' + Cer + '"');
+  if not CertPresent('TrustedPublisher') then
+    Exec2(ExpandConstant('{sys}\certutil.exe'), '-f -addstore TrustedPublisher "' + Cer + '"');
+end;
+
 procedure InstallDriver();
 var
   Code: Integer;
-  Cer: String;
 begin
   WizardForm.StatusLabel.Caption := CustomMessage('InstallingDriver');
-  Cer := ExpandConstant('{app}\Driver\ScreenSplitter.cer');
-  Exec2(ExpandConstant('{sys}\certutil.exe'), '-f -addstore Root "' + Cer + '"');
-  Exec2(ExpandConstant('{sys}\certutil.exe'), '-f -addstore TrustedPublisher "' + Cer + '"');
+  ImportCertificate();
 
   Code := Exec2(ExpandConstant('{app}\sstool.exe'), 'install "' + ExpandConstant('{app}\Driver\ScreenSplitterIdd.inf') + '"');
   if Code = 3 then

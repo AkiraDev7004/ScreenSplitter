@@ -548,11 +548,27 @@ public partial class MainWindow : Window
     private static int Even(double v) => ((int)Math.Round(v)) & ~1;
 
     /// <summary>Automated smoke test: applies a preset, selects monitor 2 and renders the window to a PNG.</summary>
-    internal void RunRenderTest(string pngPath)
+    internal void RunRenderTest(string pngPath, bool documentation = false)
     {
+        if (documentation)
+        {
+            // Neutral example for README screenshots: no real screen content, no real monitor names.
+            var tv = new DisplayInfo
+            {
+                GdiName = @"\\.\DISPLAY1", FriendlyName = "4K TV", DevicePath = "example",
+                Width = 3840, Height = 2160, NativeWidth = 3840, NativeHeight = 2160, RefreshHz = 60, IsPrimary = true,
+            };
+            Picker.Displays = new[] { tv };
+            _suppressEvents = true;
+            Picker.SelectedDisplay = tv;
+            _suppressEvents = false;
+            _layout = new LayoutDefinition { Name = "Wohnzimmer-TV" };
+            ApplyTargetDisplay(tv, capture: false);
+            Canvas.PreviewImage = null;
+        }
         if (_layout.Target.Width <= 0) throw new InvalidOperationException("No display selected.");
         _layout.Monitors = LayoutPresets.All[4].Build(_layout.Target.Width, _layout.Target.Height);
-        _layout.Name = "Render-Test";
+        _layout.Name = documentation ? "Wohnzimmer-TV" : "Render-Test";
         Canvas.SelectedIndex = 1;
         UpdateAll();
         UpdateLayout();

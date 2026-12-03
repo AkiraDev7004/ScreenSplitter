@@ -11,13 +11,15 @@
 #>
 param(
     [string]$TargetGdi = '\\.\DISPLAY2',
-    [int]$ConfirmSeconds = 25
+    [int]$ConfirmSeconds = 25,
+    # Test the installed Windows service instead of a console instance (no elevation needed).
+    [switch]$UseInstalledService
 )
 
 $log = Join-Path $env:TEMP 'ScreenSplitter-E2E.log'
 $png = Join-Path $env:TEMP 'ScreenSplitter-E2E.png'
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+if (-not $UseInstalledService -and -not (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $p = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
         '-TargetGdi', $TargetGdi, '-ConfirmSeconds', $ConfirmSeconds) -Verb RunAs -Wait -PassThru -WindowStyle Minimized
     exit $p.ExitCode
@@ -26,8 +28,8 @@ if (-not (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $root = Split-Path -Parent $PSScriptRoot
 # Test the release staging folder (self-contained, exactly what the installer ships).
-$svcDir = Join-Path $root 'artifacts\staging'
-if (-not (Test-Path (Join-Path $svcDir 'ScreenSplitter.Service.exe'))) { throw 'Run build\Build-All.ps1 first.' }
+$svcDir = if ($UseInstalledService) { Join-Path $env:ProgramFiles 'ScreenSplitter' } else { Join-Path $root 'artifacts\staging' }
+if (-not (Test-Path (Join-Path $svcDir 'ScreenSplitter.Service.exe'))) { throw "ScreenSplitter.Service.exe not found in $svcDir" }
 
 function Send($obj) {
     $c = New-Object System.IO.Pipes.NamedPipeClientStream('.', 'ScreenSplitter.Service.v1', [System.IO.Pipes.PipeDirection]::InOut)
@@ -67,7 +69,7 @@ $svc = $null
 try {
     "== screens before"; Screens
     # Device path of the target monitor from the compositor probe
-    & (Join-Path $root 'bin\x64\Release\ScreenSplitterCompositor.exe') --probe | Out-Null
+    & (Join-Path $svcDir 'ScreenSplitterCompositor.exe') --probe | Out-Null
     Start-Sleep 1
     $line = Get-Content "$env:ProgramData\ScreenSplitter\Logs\Compositor.log" | Where-Object { $_ -like "*$TargetGdi *target*" } | Select-Object -Last 1
     $devicePath = ($line -split '\s+') | Where-Object { $_ -like '\\?\DISPLAY#*' } | Select-Object -First 1
@@ -76,8 +78,10 @@ try {
     if (-not $devicePath -or -not $screen) { throw 'target display not found' }
     $w = $screen.Bounds.Width; $h = $screen.Bounds.Height; $half = [int]($w / 2) -band -2
 
-    $svc = Start-Process (Join-Path $svcDir 'ScreenSplitter.Service.exe') -ArgumentList '--console' -PassThru -WindowStyle Hidden
-    Start-Sleep 3
+    if (-not $UseInstalledService) {
+        $svc = Start-Process (Join-Path $svcDir 'ScreenSplitter.Service.exe') -ArgumentList '--console' -PassThru -WindowStyle Hidden
+        Start-Sleep 3
+    }
 
     $layout = @{
         schemaVersion = 1; name = 'E2E-Test'
@@ -97,7 +101,7 @@ try {
     Start-Sleep 6
     "== screens while active"; Screens
     "== status"; Send @{ command = 'status' }
-    & (Join-Path $root 'bin\x64\Release\sstool.exe') status
+    & (Join-Path $svcDir 'sstool.exe') status
 
     # Screenshot of the physical display (now covered by the compositor)
     $b = LiveRect $TargetGdi
@@ -122,6 +126,6 @@ catch {
 finally {
     if ($svc) { Stop-Process -Id $svc.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep 2
-    & (Join-Path $root 'bin\x64\Release\sstool.exe') status | Select-String 'Monitors'
+    & (Join-Path $svcDir 'sstool.exe') status | Select-String 'Monitors'
     Stop-Transcript | Out-Null
 }

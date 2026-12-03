@@ -69,7 +69,11 @@ Step 'Publishing GUI and service'
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 New-Item -ItemType Directory -Path $staging | Out-Null
 foreach ($proj in 'src\ScreenSplitter.App\ScreenSplitter.App.csproj', 'src\ScreenSplitter.Service\ScreenSplitter.Service.csproj') {
+    # Separate output path: a self-contained build must not leave runtime files
+    # (hostfxr.dll ...) in the normal framework-dependent bin folder.
+    $publishBuild = Join-Path $root ('obj\publish-build\' + [IO.Path]::GetFileNameWithoutExtension($proj) + '\')
     dotnet publish (Join-Path $root $proj) -c Release -r win-x64 --self-contained true -o $staging --nologo -v q `
+        "-p:OutputPath=$publishBuild" `
         -p:Version=$Version -p:DebugType=none -p:GenerateDocumentationFile=false
     Check "publish $proj"
 }
@@ -87,6 +91,9 @@ Copy-Item (Join-Path $root 'LICENSE') (Join-Path $staging 'LICENSE.txt')
 Copy-Item (Join-Path $root 'NOTICE.md') $staging
 Copy-Item (Join-Path $root 'README.md') $staging
 Copy-Item (Join-Path $root 'CHANGELOG.md') $staging
+New-Item -ItemType Directory -Path (Join-Path $staging 'docs\screenshots') -Force | Out-Null
+Copy-Item (Join-Path $root 'docs\USAGE.md') (Join-Path $staging 'docs')
+Copy-Item (Join-Path $root 'docs\screenshots\*.png') (Join-Path $staging 'docs\screenshots')
 Copy-Item (Join-Path $root 'src\ScreenSplitter.App\Assets\ScreenSplitter.ico') $staging
 Get-ChildItem $staging -Filter *.pdb -Recurse | Remove-Item -Force
 
@@ -107,7 +114,8 @@ if (-not $SkipInstaller) {
         "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $iscc) { throw 'Inno Setup 6 (ISCC.exe) not found. Install it with: winget install JRSoftware.InnoSetup' }
-    & $iscc /Q "/DStagingDir=$staging" "/DOutputDir=$OutputDir" "/DAppVersion=$Version" (Join-Path $root 'installer\ScreenSplitter.iss')
+    $thumb = (New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 (Join-Path $staging 'Driver\ScreenSplitter.cer')).Thumbprint
+    & $iscc /Q "/DStagingDir=$staging" "/DOutputDir=$OutputDir" "/DAppVersion=$Version" "/DCertThumbprint=$thumb" (Join-Path $root 'installer\ScreenSplitter.iss')
     Check 'ISCC'
 }
 
