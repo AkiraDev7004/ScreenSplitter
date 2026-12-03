@@ -501,10 +501,11 @@ HRESULT Direct3DDevice::Init()
 // ===========================================================================
 //  SwapChainProcessor
 // ===========================================================================
-SwapChainProcessor::SwapChainProcessor(IDDCX_SWAPCHAIN hSwapChain, std::shared_ptr<Direct3DDevice> device, HANDLE newFrameEvent)
-    : m_hSwapChain(hSwapChain), m_Device(std::move(device)), m_hAvailableBufferEvent(newFrameEvent)
+SwapChainProcessor::SwapChainProcessor(IDDCX_MONITOR monitor, IDDCX_SWAPCHAIN hSwapChain, std::shared_ptr<Direct3DDevice> device, HANDLE newFrameEvent)
+    : m_Monitor(monitor), m_hSwapChain(hSwapChain), m_Device(std::move(device)), m_hAvailableBufferEvent(newFrameEvent)
 {
     m_hTerminateEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    m_hCursorEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     m_hThread = CreateThread(nullptr, 0, RunThread, this, 0, nullptr);
 }
 
@@ -517,6 +518,7 @@ SwapChainProcessor::~SwapChainProcessor()
         CloseHandle(m_hThread);
     }
     if (m_hTerminateEvent) CloseHandle(m_hTerminateEvent);
+    if (m_hCursorEvent) CloseHandle(m_hCursorEvent);
 }
 
 DWORD CALLBACK SwapChainProcessor::RunThread(LPVOID argument)
@@ -565,6 +567,26 @@ void SwapChainProcessor::RunCore()
     }
     if (m_Device->Is11On12) g_Using11On12 = true;
 
+    // Declare a hardware cursor: the OS then no longer draws the mouse pointer
+    // into the frames. The compositor draws it itself at the live position,
+    // which removes a whole pipeline of latency from mouse movement.
+    bool hwCursor = false;
+    if (m_hCursorEvent)
+    {
+        IDARG_IN_SETUP_HWCURSOR cursor = {};
+        cursor.CursorInfo.Size = sizeof(cursor.CursorInfo);
+        cursor.CursorInfo.ColorXorCursorSupport = IDDCX_XOR_CURSOR_SUPPORT_FULL;
+        cursor.CursorInfo.AlphaCursorSupport = TRUE;
+        cursor.CursorInfo.MaxX = kMaxCursorSize;
+        cursor.CursorInfo.MaxY = kMaxCursorSize;
+        cursor.hNewCursorDataAvailable = m_hCursorEvent;
+        hr = IddCxMonitorSetupHardwareCursor(m_Monitor, &cursor);
+        hwCursor = SUCCEEDED(hr);
+        if (!hwCursor) Trace(L"IddCxMonitorSetupHardwareCursor failed 0x%08X", hr);
+    }
+    std::vector<BYTE> cursorShape(hwCursor ? kMaxCursorSize * kMaxCursorSize * 4 : 0);
+    DWORD lastShapeId = 0;
+
     for (;;)
     {
         ComPtr<IDXGIResource> acquiredBuffer;
@@ -573,8 +595,21 @@ void SwapChainProcessor::RunCore()
 
         if (hr == E_PENDING)
         {
-            HANDLE waitHandles[] = { m_hAvailableBufferEvent, m_hTerminateEvent };
-            DWORD wait = WaitForMultipleObjects(ARRAYSIZE(waitHandles), waitHandles, FALSE, 16);
+            HANDLE waitHandles[] = { m_hAvailableBufferEvent, m_hTerminateEvent, m_hCursorEvent };
+            DWORD count = hwCursor ? 3 : 2;
+            DWORD wait = WaitForMultipleObjects(count, waitHandles, FALSE, 16);
+            if (wait == WAIT_OBJECT_0 + 2)
+            {
+                // Drain cursor updates (the compositor reads the cursor itself).
+                IDARG_IN_QUERY_HWCURSOR in = {};
+                in.LastShapeId = lastShapeId;
+                in.ShapeBufferSizeInBytes = (UINT)cursorShape.size();
+                in.pShapeBuffer = cursorShape.data();
+                IDARG_OUT_QUERY_HWCURSOR out = {};
+                if (SUCCEEDED(IddCxMonitorQueryHardwareCursor(m_Monitor, &in, &out)) && out.IsCursorShapeUpdated)
+                    lastShapeId = out.CursorShapeInfo.ShapeId;
+                continue;
+            }
             if (wait == WAIT_OBJECT_0 || wait == WAIT_TIMEOUT)
             {
                 continue;
@@ -646,7 +681,7 @@ void MonitorContext::AssignSwapChain(IDDCX_SWAPCHAIN swapChain, LUID renderAdapt
         return;
     }
 
-    m_ProcessingThread.reset(new SwapChainProcessor(swapChain, device, newFrameEvent));
+    m_ProcessingThread.reset(new SwapChainProcessor(m_Monitor, swapChain, device, newFrameEvent));
     m_SwapChainActive = true;
     Trace(L"Slot %u: swap chain assigned", Slot);
 }

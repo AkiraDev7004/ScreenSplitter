@@ -86,7 +86,8 @@ namespace ScreenSplitter::Driver
     class SwapChainProcessor
     {
     public:
-        SwapChainProcessor(IDDCX_SWAPCHAIN hSwapChain, std::shared_ptr<Direct3DDevice> device, HANDLE newFrameEvent);
+        SwapChainProcessor(IDDCX_MONITOR monitor, IDDCX_SWAPCHAIN hSwapChain, std::shared_ptr<Direct3DDevice> device, HANDLE newFrameEvent);
+        static constexpr UINT kMaxCursorSize = 128;
         ~SwapChainProcessor();
 
         SwapChainProcessor(const SwapChainProcessor&) = delete;
@@ -97,7 +98,9 @@ namespace ScreenSplitter::Driver
         void Run();
         void RunCore();
 
+        IDDCX_MONITOR m_Monitor;
         IDDCX_SWAPCHAIN m_hSwapChain;
+        HANDLE m_hCursorEvent = nullptr;
         std::shared_ptr<Direct3DDevice> m_Device;
         HANDLE m_hAvailableBufferEvent;
         HANDLE m_hThread = nullptr;

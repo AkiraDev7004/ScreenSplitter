@@ -28,9 +28,11 @@
 #include "Renderer.h"
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <avrt.h>
 #include <cstdio>
 
 #pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "avrt.lib")
 
 using namespace ss;
 
@@ -281,6 +283,13 @@ namespace
         UniqueHandle readyEvent(OpenEventW(EVENT_MODIFY_STATE, FALSE, kReadyEventName));
         UniqueHandle aliveEvent(OpenEventW(EVENT_MODIFY_STATE, FALSE, kAliveEventName));
         if (!stopEvent) SS_WARN(L"Stop event not available - running standalone (stop with the emergency hotkey)");
+
+        // Presentation must not be starved by other programs: high process
+        // priority and the MMCSS "DisplayPostProcessing" task for this thread.
+        SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
+        DWORD mmcssIndex = 0;
+        HANDLE mmcss = AvSetMmThreadCharacteristicsW(L"DisplayPostProcessing", &mmcssIndex);
+        if (!mmcss) SS_WARN(L"MMCSS registration failed: %lu", GetLastError());
 
         // Topology changes must be made from the input desktop.
         SwitchToInputDesktop();

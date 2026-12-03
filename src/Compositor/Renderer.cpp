@@ -81,6 +81,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         m_Cursor = CursorState{};
         m_Rtv.Reset();
         m_BackBuffer.Reset();
+        if (m_LatencyWait) { CloseHandle(m_LatencyWait); m_LatencyWait = nullptr; }
         m_SwapChain.Reset();
         m_Vs.Reset(); m_Ps.Reset(); m_Sampler.Reset(); m_Blend.Reset(); m_Constants.Reset();
         if (m_Context) { m_Context->ClearState(); m_Context->Flush(); }
@@ -132,6 +133,11 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
                                        levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &m_Device, nullptr, &m_Context);
         if (FAILED(hr)) { error = L"D3D11CreateDevice (render): " + HrToString(hr); return false; }
         m_Device.As(&m_Device1);
+
+        // Highest GPU scheduling priority for the presentation device (needs
+        // SeIncreaseBasePriorityPrivilege, which the SYSTEM account has).
+        ComPtr<IDXGIDevice> dxgiDevice;
+        if (SUCCEEDED(m_Device.As(&dxgiDevice))) dxgiDevice->SetGPUThreadPriority(7);
         return true;
     }
 
@@ -146,12 +152,22 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         desc.BufferCount = 2;
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+        // Low latency: at most ONE frame queued, and we wait until the queue is
+        // free before capturing, so every presented frame is as fresh as possible.
+        desc.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 
         ComPtr<IDXGIFactory2> factory;
         m_RenderAdapter->GetParent(IID_PPV_ARGS(&factory));
         HRESULT hr = factory->CreateSwapChainForHwnd(m_Device.Get(), m_Window, &desc, nullptr, nullptr, &m_SwapChain);
         if (FAILED(hr)) { error = L"CreateSwapChainForHwnd: " + HrToString(hr); return false; }
         factory->MakeWindowAssociation(m_Window, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
+
+        ComPtr<IDXGISwapChain2> sc2;
+        if (SUCCEEDED(m_SwapChain.As(&sc2)))
+        {
+            sc2->SetMaximumFrameLatency(1);
+            m_LatencyWait = sc2->GetFrameLatencyWaitableObject();
+        }
 
         hr = m_SwapChain->GetBuffer(0, IID_PPV_ARGS(&m_BackBuffer));
         if (FAILED(hr)) { error = L"GetBuffer: " + HrToString(hr); return false; }
@@ -377,7 +393,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
             return;
         }
 
-        UpdateCursorFromFrame(src, info);
+        // The mouse pointer is read live (UpdateCursorLive), not from the frames.
 
         if (info.LastPresentTime.QuadPart != 0 && resource)
         {
@@ -510,6 +526,118 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         return src.ChangedRects;
     }
 
+    // ------------------------------------------------------------ live cursor
+    // Reads the real cursor position and shape right before presenting. This
+    // keeps mouse movement at display latency instead of lagging behind the
+    // capture pipeline. (The driver declares a hardware cursor, so Windows does
+    // not draw the pointer into the virtual monitor frames.)
+    void Renderer::UpdateCursorLive()
+    {
+        CURSORINFO ci = { sizeof(ci) };
+        if (!GetCursorInfo(&ci) || !(ci.flags & CURSOR_SHOWING) || (ci.flags & CURSOR_SUPPRESSED) || !ci.hCursor)
+        {
+            m_Cursor.Visible = false;
+            return;
+        }
+        if (ci.hCursor != m_Cursor.Handle)
+        {
+            m_Cursor.Handle = ci.hCursor;
+            BuildCursorTexture(ci.hCursor);
+        }
+        m_Cursor.DesktopPos = POINT{ ci.ptScreenPos.x - m_Cursor.HotSpot.x, ci.ptScreenPos.y - m_Cursor.HotSpot.y };
+        m_Cursor.Visible = m_Cursor.View != nullptr;
+    }
+
+    // Renders the cursor on a black and on a white background and derives
+    // colour + alpha from the difference. Works for colour, alpha and
+    // monochrome (incl. XOR) cursors without parsing their formats.
+    void Renderer::BuildCursorTexture(HCURSOR cursor)
+    {
+        m_Cursor.Texture.Reset();
+        m_Cursor.View.Reset();
+
+        ICONINFO ii = {};
+        if (!GetIconInfo(cursor, &ii)) return;
+        BITMAP bm = {};
+        LONG w = 0, h = 0;
+        if (ii.hbmColor && GetObjectW(ii.hbmColor, sizeof(bm), &bm)) { w = bm.bmWidth; h = bm.bmHeight; }
+        else if (ii.hbmMask && GetObjectW(ii.hbmMask, sizeof(bm), &bm)) { w = bm.bmWidth; h = bm.bmHeight / 2; }
+        m_Cursor.HotSpot = POINT{ (LONG)ii.xHotspot, (LONG)ii.yHotspot };
+        if (ii.hbmColor) DeleteObject(ii.hbmColor);
+        if (ii.hbmMask) DeleteObject(ii.hbmMask);
+        if (w <= 0 || h <= 0 || w > 512 || h > 512) return;
+
+        BITMAPINFO bi = {};
+        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+        bi.bmiHeader.biWidth = w;
+        bi.bmiHeader.biHeight = -h; // top-down
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+
+        HDC screen = GetDC(nullptr);
+        HDC dc = CreateCompatibleDC(screen);
+        void* bitsBlack = nullptr;
+        void* bitsWhite = nullptr;
+        HBITMAP black = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bitsBlack, nullptr, 0);
+        HBITMAP white = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bitsWhite, nullptr, 0);
+        ReleaseDC(nullptr, screen);
+        if (!dc || !black || !white)
+        {
+            if (black) DeleteObject(black);
+            if (white) DeleteObject(white);
+            if (dc) DeleteDC(dc);
+            return;
+        }
+
+        const size_t count = (size_t)w * h;
+        memset(bitsBlack, 0x00, count * 4);
+        memset(bitsWhite, 0xFF, count * 4);
+        HGDIOBJ old = SelectObject(dc, black);
+        DrawIconEx(dc, 0, 0, cursor, w, h, 0, nullptr, DI_NORMAL);
+        SelectObject(dc, white);
+        DrawIconEx(dc, 0, 0, cursor, w, h, 0, nullptr, DI_NORMAL);
+        SelectObject(dc, old);
+        GdiFlush();
+
+        std::vector<UINT32> pixels(count);
+        const UINT32* pb = static_cast<const UINT32*>(bitsBlack);
+        const UINT32* pw = static_cast<const UINT32*>(bitsWhite);
+        for (size_t i = 0; i < count; ++i)
+        {
+            int bR = (pb[i] >> 16) & 0xFF, bG = (pb[i] >> 8) & 0xFF, bB = pb[i] & 0xFF;
+            int wR = (pw[i] >> 16) & 0xFF, wG = (pw[i] >> 8) & 0xFF, wB = pw[i] & 0xFF;
+            // alpha = 255 - (white - black); XOR pixels (white on black, black on white) become opaque.
+            int diff = ((wR - bR) + (wG - bG) + (wB - bB)) / 3;
+            int a = std::clamp(255 - diff, 0, 255);
+            if (a == 0) { pixels[i] = 0; continue; }
+            int r = std::min(255, bR * 255 / a), g = std::min(255, bG * 255 / a), b = std::min(255, bB * 255 / a);
+            if (diff < 0) { r = g = b = 255 - ((wR + wG + wB) / 3); } // inverted pixel: draw contrasting colour
+            pixels[i] = ((UINT32)a << 24) | ((UINT32)r << 16) | ((UINT32)g << 8) | (UINT32)b;
+        }
+        DeleteObject(black);
+        DeleteObject(white);
+        DeleteDC(dc);
+
+        D3D11_TEXTURE2D_DESC td = {};
+        td.Width = (UINT)w;
+        td.Height = (UINT)h;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA init = { pixels.data(), (UINT)w * 4, 0 };
+        if (SUCCEEDED(m_Device->CreateTexture2D(&td, &init, &m_Cursor.Texture)))
+        {
+            m_Device->CreateShaderResourceView(m_Cursor.Texture.Get(), nullptr, &m_Cursor.View);
+            m_Cursor.Width = (UINT)w;
+            m_Cursor.Height = (UINT)h;
+            m_CursorShapeChanged = true;
+        }
+    }
+
     void Renderer::LogStats()
     {
         ULONGLONG now = GetTickCount64();
@@ -630,16 +758,14 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
 
     void Renderer::DrawCursor()
     {
-        if (!m_Cursor.Visible) return;
-        if (m_Cursor.ShapeDirty) UploadCursorShape();
-        if (!m_Cursor.View) return;
+        if (!m_Cursor.Visible || !m_Cursor.View) return;
 
         // Map desktop position -> physical screen position via the monitor that contains it.
         const CaptureSource* owner = nullptr;
         for (const auto& s : m_Sources)
         {
             const RECT& r = s->Monitor.DesktopRect;
-            POINT hot{ m_Cursor.DesktopPos.x + (LONG)m_Cursor.ShapeInfo.HotSpot.x, m_Cursor.DesktopPos.y + (LONG)m_Cursor.ShapeInfo.HotSpot.y };
+            POINT hot{ m_Cursor.DesktopPos.x + m_Cursor.HotSpot.x, m_Cursor.DesktopPos.y + m_Cursor.HotSpot.y };
             if (hot.x >= r.left && hot.x < r.right && hot.y >= r.top && hot.y < r.bottom) { owner = s.get(); break; }
         }
         if (!owner) return;
@@ -677,11 +803,17 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         if (presented) *presented = false;
         if (!m_SwapChain) return false;
 
+        // Wait until the swap chain can take a frame (max. 1 queued) so the
+        // content captured below is as recent as possible.
+        if (m_LatencyWait) WaitForSingleObjectEx(m_LatencyWait, 40, TRUE);
+
         for (auto& s : m_Sources) CaptureSourceFrame(*s);
+        UpdateCursorLive();
 
         // Only present when something changed: new desktop content or a cursor
         // change. An idle desktop then costs (almost) no CPU/GPU at all.
-        bool changed = m_ForcePresent || m_Cursor.ShapeDirty;
+        bool changed = m_ForcePresent || m_CursorShapeChanged;
+        m_CursorShapeChanged = false;
         for (auto& s : m_Sources) changed |= s->Updated;
         if (m_Cursor.Visible != m_LastCursorVisible ||
             (m_Cursor.Visible && (m_Cursor.DesktopPos.x != m_LastCursorPos.x || m_Cursor.DesktopPos.y != m_LastCursorPos.y)))

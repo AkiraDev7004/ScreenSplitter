@@ -33,6 +33,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - Compositor copies only changed regions (DXGI dirty/move rects) and presents only when the
   desktop or the cursor changed – large CPU/GPU savings, especially at 4K.
 
+- Low latency presentation: the driver declares a hardware cursor (Windows no longer draws the
+  pointer into the frames), the compositor draws the cursor at its live position, keeps at most
+  one frame queued (waitable swap chain), runs with high priority (MMCSS "DisplayPostProcessing")
+  and the highest GPU thread priority.
+
 ### Fixed
 - Editor: drawn rectangles disappeared and moves/resizes were undone when the mouse button was
   released (mouse-capture release was treated as an aborted drag). Rectangles drawn smaller than

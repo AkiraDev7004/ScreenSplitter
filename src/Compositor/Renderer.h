@@ -48,6 +48,8 @@ namespace ss
         std::vector<BYTE> ShapeBuffer;
         DXGI_OUTDUPL_POINTER_SHAPE_INFO ShapeInfo{};
         bool ShapeDirty = false;
+        HCURSOR Handle = nullptr;          // live cursor handle the texture was built from
+        POINT HotSpot{};
     };
 
     class Renderer
@@ -77,6 +79,8 @@ namespace ss
         void UpdateCursorFromFrame(CaptureSource& src, const DXGI_OUTDUPL_FRAME_INFO& info);
         void UploadCursorShape();
         void DrawCursor();
+        void UpdateCursorLive();
+        void BuildCursorTexture(HCURSOR cursor);
         ComPtr<ID3D11Device> GetCaptureDevice(IDXGIAdapter1* adapter, ComPtr<ID3D11DeviceContext>& ctx);
 
         ActiveLayout m_Layout;
@@ -104,6 +108,8 @@ namespace ss
         std::vector<std::unique_ptr<CaptureSource>> m_Sources;
         CursorState m_Cursor;
         bool m_ForcePresent = true;
+        bool m_CursorShapeChanged = false;
+        HANDLE m_LatencyWait = nullptr;
         bool m_LastCursorVisible = false;
         POINT m_LastCursorPos{};
 
