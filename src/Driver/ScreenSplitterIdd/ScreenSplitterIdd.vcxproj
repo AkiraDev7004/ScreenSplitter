@@ -65,7 +65,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>$(SsUmdfLib)\WdfDriverStubUm.lib;$(SsIddCxLib)\IddCxStub.lib;ntdll.lib;avrt.lib;d3d11.lib;dxgi.lib;kernel32.lib;user32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(SsUmdfLib)\WdfDriverStubUm.lib;$(SsIddCxLib)\IddCxStub.lib;ntdll.lib;avrt.lib;d3d11.lib;d3d12.lib;dxgi.lib;kernel32.lib;user32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OptimizeReferences Condition="'$(Configuration)'=='Release'">true</OptimizeReferences>
       <EnableCOMDATFolding Condition="'$(Configuration)'=='Release'">true</EnableCOMDATFolding>
     </Link>

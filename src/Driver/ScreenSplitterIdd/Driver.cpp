@@ -46,6 +46,21 @@ namespace ScreenSplitter::Driver
         OutputDebugStringW(buffer);
     }
 
+    std::atomic<bool> g_Disable11On12{ false };
+    std::atomic<LONG> g_LastD3D12Result{ 0 };
+    std::atomic<bool> g_Using11On12{ false };
+
+    // Process memory limit of the UMDF host job (diagnostics, MB, 0 = none).
+    static UINT32 QueryJobMemoryLimitMb()
+    {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+        if (!QueryInformationJobObject(nullptr, JobObjectExtendedLimitInformation, &info, sizeof(info), nullptr)) return 0;
+        SIZE_T limit = 0;
+        if (info.BasicLimitInformation.LimitFlags & JOB_OBJECT_LIMIT_PROCESS_MEMORY) limit = info.ProcessMemoryLimit;
+        if (info.BasicLimitInformation.LimitFlags & JOB_OBJECT_LIMIT_JOB_MEMORY) limit = limit ? std::min(limit, info.JobMemoryLimit) : info.JobMemoryLimit;
+        return (UINT32)(limit / (1024 * 1024));
+    }
+
     static std::atomic<UINT> g_LastErrorStage{ SS_STAGE_NONE };
     static std::atomic<LONG> g_LastErrorStatus{ 0 };
     static std::atomic<UINT> g_LastErrorSlot{ 0 };
@@ -446,6 +461,40 @@ HRESULT Direct3DDevice::Init()
         }
         Trace(L"D3D11CreateDevice attempt %u failed 0x%08X", i + 1, hr);
     }
+
+    // Alternative GPU path: Direct3D 12 with the D3D11On12 mapping layer. Some
+    // GPU drivers refuse a native D3D11 device inside the UMDF host but accept
+    // a D3D12 device. Disabled again if IddCx does not accept such a device.
+    if (!g_Disable11On12)
+    {
+        FailedStep = 10;
+        ComPtr<ID3D12Device> d3d12;
+        HRESULT hr12 = D3D12CreateDevice(Adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&d3d12));
+        g_LastD3D12Result = hr12;
+        if (SUCCEEDED(hr12))
+        {
+            D3D12_COMMAND_QUEUE_DESC qd = {};
+            qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
+            hr12 = d3d12->CreateCommandQueue(&qd, IID_PPV_ARGS(&Queue12));
+            if (SUCCEEDED(hr12))
+            {
+                IUnknown* queues[] = { Queue12.Get() };
+                Device.Reset();
+                DeviceContext.Reset();
+                hr12 = D3D11On12CreateDevice(d3d12.Get(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, queues, 1, 0,
+                                             &Device, &DeviceContext, nullptr);
+            }
+            g_LastD3D12Result = hr12;
+            if (SUCCEEDED(hr12))
+            {
+                Is11On12 = true;
+                FailedStep = 0;
+                Trace(L"Using D3D11On12 device on the render adapter");
+                return hr12;
+            }
+        }
+        Trace(L"D3D12/D3D11On12 path failed 0x%08X", hr12);
+    }
     return hr;
 }
 
@@ -496,7 +545,11 @@ void SwapChainProcessor::RunCore()
 {
     ComPtr<IDXGIDevice> dxgiDevice;
     HRESULT hr = m_Device->Device.As(&dxgiDevice);
-    if (FAILED(hr)) return;
+    if (FAILED(hr))
+    {
+        if (m_Device->Is11On12) g_Disable11On12 = true;
+        return;
+    }
 
     IDARG_IN_SWAPCHAINSETDEVICE setDevice = {};
     setDevice.pDevice = dxgiDevice.Get();
@@ -504,9 +557,13 @@ void SwapChainProcessor::RunCore()
     if (FAILED(hr))
     {
         Trace(L"IddCxSwapChainSetDevice failed 0x%08X", hr);
-        RecordError(SS_STAGE_SET_DEVICE, hr, 0);
+        RecordError(SS_STAGE_SET_DEVICE, hr, m_Device->Is11On12 ? 1u : 0u);
+        // IddCx did not accept the D3D11On12 device: never try that path again,
+        // the next attempts fall back to software rendering.
+        if (m_Device->Is11On12 && hr != DXGI_ERROR_ACCESS_LOST) g_Disable11On12 = true;
         return;
     }
+    if (m_Device->Is11On12) g_Using11On12 = true;
 
     for (;;)
     {
@@ -915,6 +972,9 @@ void DeviceContext::FillStatus(SS_STATUS_OUTPUT& out)
     out.LastErrorSlot = g_LastErrorSlot;
     out.BuildStamp = SS_DRIVER_BUILD;
     out.SoftwareRendering = m_SoftwareFallback ? 1 : 0;
+    out.D3D12Result = g_LastD3D12Result;
+    out.HostMemoryLimitMb = QueryJobMemoryLimitMb();
+    out.Using11On12 = g_Using11On12 ? 1 : 0;
 
     std::lock_guard<std::mutex> lock(m_OpLock);
     UINT count = 0;

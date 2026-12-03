@@ -417,12 +417,19 @@ namespace
                 DispatchMessageW(&msg);
             }
 
-            // ---- frame (blocks on vsync)
-            if (!renderer.RenderFrame())
+            // ---- frame (blocks on vsync when presenting)
+            bool presented = false;
+            if (!renderer.RenderFrame(&presented))
             {
                 needInit = true;
                 Sleep(100);
                 continue;
+            }
+            if (!presented)
+            {
+                // Nothing changed: sleep a few ms (wakes on window messages or stop).
+                HANDLE waits[1] = { stopEvent ? stopEvent.get() : GetCurrentProcess() };
+                MsgWaitForMultipleObjects(stopEvent ? 1 : 0, waits, FALSE, 4, QS_ALLINPUT);
             }
 
             cursor.Update(layout);

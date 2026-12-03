@@ -282,7 +282,10 @@ namespace
                 out.DriverVersionPatch, out.BuildStamp, out.ProtocolVersion);
         wprintf(L"Adapter ready  : %s\n", out.AdapterReady ? L"yes" : L"no");
         wprintf(L"Watchdog       : %s\n", out.WatchdogEnabled ? L"enabled" : L"disabled");
-        wprintf(L"Rendering      : %s\n", out.SoftwareRendering ? L"software (WARP fallback - GPU refused device creation)" : L"GPU");
+        wprintf(L"Rendering      : %s\n", out.SoftwareRendering ? L"software (WARP fallback - GPU refused device creation)"
+                                         : out.Using11On12 ? L"GPU (D3D11On12)" : L"GPU");
+        if (out.D3D12Result != 0) wprintf(L"D3D12 attempt  : 0x%08X\n", (unsigned)out.D3D12Result);
+        wprintf(L"Host mem limit : %s\n", out.HostMemoryLimitMb ? (std::to_wstring(out.HostMemoryLimitMb) + L" MB").c_str() : L"none");
         if (out.LastErrorStage != SS_STAGE_NONE)
         {
             static const wchar_t* stages[] = { L"none", L"IddCxMonitorCreate", L"IddCxMonitorArrival", L"ParseMonitorDescription",

@@ -82,7 +82,8 @@ internal sealed class LayoutController : IDisposable
             var st = DriverClient.GetStatus();
             driverAvailable = st.AdapterReady;
             driverStatus = $"Treiber {st.Version} (Build {st.BuildStamp}), {st.Monitors.Count} Monitor(e)" +
-                           (st.SoftwareRendering ? ", Software-Rendering (GPU lehnt Treibergerät ab)" : "");
+                           (st.SoftwareRendering ? ", Software-Rendering (GPU lehnt Treibergerät ab)"
+                            : st.Using11On12 ? ", GPU-Rendering (D3D11On12)" : "");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or InvalidDataException)
         {

@@ -28,5 +28,14 @@ project uses [Semantic Versioning](https://semver.org/).
 - `sstool.exe`: driver install/uninstall/status/test tool without devcon.
 - Setup imports the driver certificate only into stores where it is missing; `/NOCERT` skips the import.
 - Documentation: user guide (`docs/USAGE.md`), test procedure (`docs/TESTING.md`), screenshots.
+- Driver tries a Direct3D 12 / D3D11On12 device on the GPU before falling back to software
+  rendering; `sstool status` reports the rendering path and the driver host memory limit.
+- Compositor copies only changed regions (DXGI dirty/move rects) and presents only when the
+  desktop or the cursor changed – large CPU/GPU savings, especially at 4K.
+
+### Fixed
+- Editor: drawn rectangles disappeared and moves/resizes were undone when the mouse button was
+  released (mouse-capture release was treated as an aborted drag). Rectangles drawn smaller than
+  the minimum size are now enlarged instead of being dropped.
 - Automatic software-rendering fallback (WARP) when the GPU driver refuses to create a
   Direct3D device inside the UMDF host process; reported by `sstool status` and the service.

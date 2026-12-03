@@ -29,6 +29,9 @@ namespace ss
         ComPtr<ID3D11Texture2D> RenderTexture;        // fallback target on render device
         bool SameDevice = false;                      // capture device == render device
         bool HasFrame = false;
+        bool Updated = false;                         // new content since the last present
+        std::vector<BYTE> MetaBuffer;                 // dirty/move rect buffer
+        std::vector<RECT> ChangedRects;
         bool NeedsRecreate = true;
         ULONGLONG LastRecreateAttempt = 0;
         DXGI_OUTPUT_DESC OutputDesc{};
@@ -59,7 +62,7 @@ namespace ss
 
         // Captures new frames and presents. Returns false on a fatal error
         // (caller recreates everything).
-        bool RenderFrame();
+        bool RenderFrame(bool* presented = nullptr);
 
         const ActiveLayout& Layout() const { return m_Layout; }
         bool DeviceLost() const { return m_DeviceLost; }
@@ -70,6 +73,7 @@ namespace ss
         bool CreateCursorPipeline(std::wstring& error);
         bool SetupSource(CaptureSource& src);
         void CaptureSourceFrame(CaptureSource& src);
+        const std::vector<RECT>& CollectChangedRects(CaptureSource& src, const DXGI_OUTDUPL_FRAME_INFO& info);
         void UpdateCursorFromFrame(CaptureSource& src, const DXGI_OUTDUPL_FRAME_INFO& info);
         void UploadCursorShape();
         void DrawCursor();
@@ -99,6 +103,9 @@ namespace ss
         std::map<LONGLONG, std::pair<ComPtr<ID3D11Device>, ComPtr<ID3D11DeviceContext>>> m_CaptureDevices;
         std::vector<std::unique_ptr<CaptureSource>> m_Sources;
         CursorState m_Cursor;
+        bool m_ForcePresent = true;
+        bool m_LastCursorVisible = false;
+        POINT m_LastCursorPos{};
 
         // statistics (logged every 10 s)
         ULONGLONG m_StatsStart = 0;

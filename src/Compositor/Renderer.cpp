@@ -51,6 +51,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         m_Width = (UINT)(layout.TargetDesktopRect.right - layout.TargetDesktopRect.left);
         m_Height = (UINT)(layout.TargetDesktopRect.bottom - layout.TargetDesktopRect.top);
         m_DeviceLost = false;
+        m_ForcePresent = true;
 
         HRESULT hr = CreateDXGIFactory2(0, IID_PPV_ARGS(&m_Factory));
         if (FAILED(hr)) { error = L"CreateDXGIFactory2: " + HrToString(hr); return false; }
@@ -383,35 +384,130 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
             ComPtr<ID3D11Texture2D> frame;
             if (SUCCEEDED(resource.As(&frame)))
             {
+                // Only the changed parts of the desktop are copied. A static desktop
+                // therefore costs (almost) nothing - this matters a lot for the CPU
+                // copy path and for software rendered (WARP) virtual monitors.
+                const auto& rects = CollectChangedRects(src, info);
+                const bool full = rects.empty();
+
+                auto copyRegions = [&](ID3D11DeviceContext* ctx, ID3D11Texture2D* dst)
+                {
+                    if (full)
+                    {
+                        ctx->CopyResource(dst, frame.Get());
+                        return;
+                    }
+                    for (const RECT& r : rects)
+                    {
+                        D3D11_BOX box{ (UINT)r.left, (UINT)r.top, 0, (UINT)r.right, (UINT)r.bottom, 1 };
+                        ctx->CopySubresourceRegion(dst, 0, box.left, box.top, 0, frame.Get(), 0, &box);
+                    }
+                };
+
                 if (src.SameDevice)
                 {
-                    m_Context->CopyResource(src.RenderTexture.Get(), frame.Get());
+                    copyRegions(m_Context.Get(), src.RenderTexture.Get());
                     src.HasFrame = true;
+                    src.Updated = true;
                 }
                 else if (src.SharedOnCapture)
                 {
                     if (src.MutexOnCapture->AcquireSync(0, 50) == S_OK)
                     {
-                        src.CaptureContext->CopyResource(src.SharedOnCapture.Get(), frame.Get());
+                        copyRegions(src.CaptureContext.Get(), src.SharedOnCapture.Get());
                         src.MutexOnCapture->ReleaseSync(0);
                         src.HasFrame = true;
+                        src.Updated = true;
                     }
                 }
                 else if (src.Staging)
                 {
-                    src.CaptureContext->CopyResource(src.Staging.Get(), frame.Get());
+                    copyRegions(src.CaptureContext.Get(), src.Staging.Get());
                     D3D11_MAPPED_SUBRESOURCE mapped{};
                     if (SUCCEEDED(src.CaptureContext->Map(src.Staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
                     {
-                        m_Context->UpdateSubresource(src.RenderTexture.Get(), 0, nullptr, mapped.pData, mapped.RowPitch, 0);
+                        if (full)
+                        {
+                            m_Context->UpdateSubresource(src.RenderTexture.Get(), 0, nullptr, mapped.pData, mapped.RowPitch, 0);
+                        }
+                        else
+                        {
+                            const BYTE* base = static_cast<const BYTE*>(mapped.pData);
+                            for (const RECT& r : rects)
+                            {
+                                D3D11_BOX box{ (UINT)r.left, (UINT)r.top, 0, (UINT)r.right, (UINT)r.bottom, 1 };
+                                m_Context->UpdateSubresource(src.RenderTexture.Get(), 0, &box,
+                                                             base + (size_t)r.top * mapped.RowPitch + (size_t)r.left * 4, mapped.RowPitch, 0);
+                            }
+                        }
                         src.CaptureContext->Unmap(src.Staging.Get(), 0);
                         src.HasFrame = true;
+                        src.Updated = true;
                     }
                 }
                 ++m_FramesCaptured;
             }
         }
         src.Duplication->ReleaseFrame();
+    }
+
+    // Returns the changed rectangles of the current frame (dirty rects + move
+    // destinations), clipped to the output. An empty result means "copy all".
+    const std::vector<RECT>& Renderer::CollectChangedRects(CaptureSource& src, const DXGI_OUTDUPL_FRAME_INFO& info)
+    {
+        src.ChangedRects.clear();
+        if (!src.HasFrame || info.TotalMetadataBufferSize == 0) return src.ChangedRects; // first frame: full copy
+
+        const LONG w = src.OutputDesc.DesktopCoordinates.right - src.OutputDesc.DesktopCoordinates.left;
+        const LONG h = src.OutputDesc.DesktopCoordinates.bottom - src.OutputDesc.DesktopCoordinates.top;
+        if (src.MetaBuffer.size() < info.TotalMetadataBufferSize) src.MetaBuffer.resize(info.TotalMetadataBufferSize);
+
+        auto add = [&](RECT r)
+        {
+            r.left = std::max(0L, r.left);
+            r.top = std::max(0L, r.top);
+            r.right = std::min(w, r.right);
+            r.bottom = std::min(h, r.bottom);
+            if (r.right > r.left && r.bottom > r.top) src.ChangedRects.push_back(r);
+        };
+
+        UINT size = 0;
+        if (SUCCEEDED(src.Duplication->GetFrameMoveRects((UINT)src.MetaBuffer.size(),
+                reinterpret_cast<DXGI_OUTDUPL_MOVE_RECT*>(src.MetaBuffer.data()), &size)))
+        {
+            auto* moves = reinterpret_cast<DXGI_OUTDUPL_MOVE_RECT*>(src.MetaBuffer.data());
+            for (UINT i = 0; i < size / sizeof(DXGI_OUTDUPL_MOVE_RECT); ++i)
+            {
+                const auto& m = moves[i];
+                LONG mw = m.DestinationRect.right - m.DestinationRect.left;
+                LONG mh = m.DestinationRect.bottom - m.DestinationRect.top;
+                add(RECT{ m.DestinationRect.left, m.DestinationRect.top, m.DestinationRect.left + mw, m.DestinationRect.top + mh });
+            }
+        }
+        else
+        {
+            src.ChangedRects.clear();
+            return src.ChangedRects;
+        }
+
+        size = 0;
+        if (SUCCEEDED(src.Duplication->GetFrameDirtyRects((UINT)src.MetaBuffer.size(),
+                reinterpret_cast<RECT*>(src.MetaBuffer.data()), &size)))
+        {
+            auto* dirty = reinterpret_cast<RECT*>(src.MetaBuffer.data());
+            for (UINT i = 0; i < size / sizeof(RECT); ++i) add(dirty[i]);
+        }
+        else
+        {
+            src.ChangedRects.clear();
+            return src.ChangedRects;
+        }
+
+        // Many small rectangles or more than ~70% of the area: one full copy is cheaper.
+        LONGLONG area = 0;
+        for (const RECT& r : src.ChangedRects) area += (LONGLONG)(r.right - r.left) * (r.bottom - r.top);
+        if (src.ChangedRects.size() > 128 || area * 10 > (LONGLONG)w * h * 7) src.ChangedRects.clear();
+        return src.ChangedRects;
     }
 
     void Renderer::LogStats()
@@ -576,11 +672,29 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
     }
 
     // ------------------------------------------------------------------- frame
-    bool Renderer::RenderFrame()
+    bool Renderer::RenderFrame(bool* presented)
     {
+        if (presented) *presented = false;
         if (!m_SwapChain) return false;
 
         for (auto& s : m_Sources) CaptureSourceFrame(*s);
+
+        // Only present when something changed: new desktop content or a cursor
+        // change. An idle desktop then costs (almost) no CPU/GPU at all.
+        bool changed = m_ForcePresent || m_Cursor.ShapeDirty;
+        for (auto& s : m_Sources) changed |= s->Updated;
+        if (m_Cursor.Visible != m_LastCursorVisible ||
+            (m_Cursor.Visible && (m_Cursor.DesktopPos.x != m_LastCursorPos.x || m_Cursor.DesktopPos.y != m_LastCursorPos.y)))
+            changed = true;
+        if (!changed)
+        {
+            LogStats();
+            return true;
+        }
+        m_ForcePresent = false;
+        m_LastCursorVisible = m_Cursor.Visible;
+        m_LastCursorPos = m_Cursor.DesktopPos;
+        for (auto& s : m_Sources) s->Updated = false;
 
         // FLIP_DISCARD: the back buffer content is undefined, redraw everything.
         const float black[4] = { 0, 0, 0, 1 };
@@ -629,6 +743,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
             return false;
         }
         ++m_FramesPresented;
+        if (presented) *presented = true;
         LogStats();
         return true;
     }

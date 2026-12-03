@@ -21,6 +21,8 @@
 
 #include <dxgi1_5.h>
 #include <d3d11_2.h>
+#include <d3d12.h>
+#include <d3d11on12.h>
 #include <avrt.h>
 #include <wrl.h>
 #include <initguid.h>
@@ -52,6 +54,11 @@ namespace ScreenSplitter::Driver
     // (debug output of WUDFHost is hard to capture on end-user machines).
     void RecordError(UINT stage, LONG status, UINT slot);
 
+    // D3D11On12 fallback state (see Direct3DDevice::Init)
+    extern std::atomic<bool> g_Disable11On12;
+    extern std::atomic<LONG> g_LastD3D12Result;
+    extern std::atomic<bool> g_Using11On12;
+
     // ------------------------------------------------------------------
     // Wraps a D3D11 device created on the adapter the OS renders on.
     // ------------------------------------------------------------------
@@ -61,7 +68,9 @@ namespace ScreenSplitter::Driver
         HRESULT Init();
 
         LUID AdapterLuid;
-        UINT FailedStep = 0;   // diagnostics: 1 factory, 2 adapter, 3+ device attempts
+        UINT FailedStep = 0;   // diagnostics: 1 factory, 2 adapter, 3+ D3D11 attempts, 10 D3D11On12
+        bool Is11On12 = false;
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> Queue12;
         Microsoft::WRL::ComPtr<IDXGIFactory5> DxgiFactory;
         Microsoft::WRL::ComPtr<IDXGIAdapter1> Adapter;
         Microsoft::WRL::ComPtr<ID3D11Device> Device;

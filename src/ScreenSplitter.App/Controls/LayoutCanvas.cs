@@ -88,6 +88,7 @@ public sealed class LayoutCanvas : FrameworkElement
     private Point _dragStartPx;        // in target pixels
     private VirtualMonitor? _dragOriginal;
     private VirtualMonitor? _drawRect;
+    private bool _completingDrag;
     private const double HandleSize = 9;
     private const double SnapDistanceScreen = 10; // device independent pixels
 
@@ -476,15 +477,27 @@ public sealed class LayoutCanvas : FrameworkElement
     {
         base.OnMouseLeftButtonUp(e);
         if (_mode == DragMode.None) return;
-        ReleaseMouseCapture();
+
+        // Take the drag state BEFORE releasing the capture: ReleaseMouseCapture()
+        // raises LostMouseCapture synchronously, which treats the drag as aborted.
         var layout = Layout;
         var mode = _mode;
+        var drawRect = _drawRect;
         _mode = DragMode.None;
-
-        if (layout != null && mode == DragMode.Draw && _drawRect != null)
+        _drawRect = null;
+        _completingDrag = true;
+        try
         {
-            var r = _drawRect;
-            _drawRect = null;
+            ReleaseMouseCapture();
+        }
+        finally
+        {
+            _completingDrag = false;
+        }
+
+        if (layout != null && mode == DragMode.Draw && drawRect != null)
+        {
+            var r = drawRect;
             if (r.Width < 16 || r.Height < 16)
             {
                 // Simple click on empty area: just deselect.
@@ -493,9 +506,13 @@ public sealed class LayoutCanvas : FrameworkElement
             }
             if (r.Width < LayoutValidator.MinDimension || r.Height < LayoutValidator.MinDimension)
             {
-                Hint?.Invoke(this, $"Ein Monitor muss mindestens {LayoutValidator.MinDimension} × {LayoutValidator.MinDimension} Pixel groß sein.");
-                InvalidateVisual();
-                return;
+                // Too small: grow to the minimum size instead of silently dropping it.
+                int min = LayoutValidator.MinDimension;
+                r.Width = Math.Min(Math.Max(r.Width, min), TargetWidth);
+                r.Height = Math.Min(Math.Max(r.Height, min), TargetHeight);
+                r.X = Math.Clamp(r.X, 0, TargetWidth - r.Width);
+                r.Y = Math.Clamp(r.Y, 0, TargetHeight - r.Height);
+                Hint?.Invoke(this, $"Auf die Mindestgröße {min} × {min} Pixel vergrößert.");
             }
             r.IsPrimary = layout.Monitors.Count == 0;
             layout.Monitors.Add(r);
@@ -510,6 +527,7 @@ public sealed class LayoutCanvas : FrameworkElement
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         base.OnLostMouseCapture(e);
+        if (_completingDrag) return; // normal end of a drag, handled in OnMouseLeftButtonUp
         if (_mode != DragMode.None && Layout != null && _dragOriginal != null && SelectedIndex >= 0)
         {
             // Drag aborted (e.g. Alt+Tab): restore original geometry.

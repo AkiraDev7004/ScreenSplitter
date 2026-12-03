@@ -101,7 +101,9 @@ typedef struct _SS_STATUS_OUTPUT
     SS_MONITOR_STATUS Monitors[SS_MAX_MONITORS];
     UINT32 BuildStamp;        // 4th DriverVer field of the running driver
     UINT32 SoftwareRendering; // 1 = GPU refused, virtual monitors rendered by WARP
-    UINT32 Reserved2[2];
+    INT32  D3D12Result;       // HRESULT of the last D3D12/D3D11On12 attempt (0 = not tried)
+    UINT32 HostMemoryLimitMb; // memory limit of the driver host job in MB (0 = none)
+    UINT32 Using11On12;       // 1 = a swap chain currently runs on a D3D11On12 device
 } SS_STATUS_OUTPUT;
 
 // Diagnostic stages reported in SS_STATUS_OUTPUT::LastErrorStage
