@@ -1,6 +1,6 @@
-# Builds driver, compositor, tools, GUI, service, runs tests and creates the
-# installer. A temporary self-signed certificate is generated on the runner;
-# for official releases sign with your own certificate.
+# Builds and tests ScreenSplitter for Windows, macOS and Linux.
+# A temporary self-signed driver certificate is generated on the Windows
+# runner; for official releases sign with your own certificate.
 name: Build
 
 on:
@@ -11,33 +11,83 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  windows:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
-
+          dotnet-version: |
+            8.0.x
+            10.0.x
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
-
       - name: Build all
         shell: pwsh
-        run: |
-          $version = '1.1.0'
-          if ('${{ github.ref_type }}' -eq 'tag') { $version = '${{ github.ref_name }}'.TrimStart('v') }
-          ./build/Build-All.ps1 -OutputDir "${{ github.workspace }}/artifacts/release" -Version $version -BuildNumber ${{ github.run_number }}
-
+        run: ./build/Build-All.ps1 -OutputDir "${{ github.workspace }}/artifacts/release" -BuildNumber ${{ github.run_number }}
       - uses: actions/upload-artifact@v4
-        with:
-          name: ScreenSplitter
-          path: artifacts/release/*
+        with: { name: ScreenSplitter-windows, path: artifacts/release/* }
 
-      - name: Publish release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: artifacts/release/*
-          generate_release_notes: true
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, arch: arm64 }
+          - { os: macos-15-intel, arch: x86_64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Engine tests
+        run: swift test --package-path macos/Engine
+      - name: App tests
+        run: |
+          dotnet test tests/ScreenSplitter.Tests -c Release
+          dotnet test tests/ScreenSplitter.Desktop.Tests -c Release
+      - name: Build app and disk image
+        run: bash macos/build.sh artifacts/release
+      - name: Self test with real virtual displays
+        # Creates two virtual displays on this Mac, arranges them and, if screen
+        # recording is allowed, checks the captured pictures.
+        run: |
+          E=artifacts/macos-${{ matrix.arch }}/ScreenSplitter.app/Contents/MacOS/screensplitter-engine
+          "$E" list
+          "$E" selftest
+      - uses: actions/upload-artifact@v4
+        with: { name: "ScreenSplitter-macos-${{ matrix.arch }}", path: artifacts/release/* }
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Tests
+        run: |
+          dotnet test tests/ScreenSplitter.Tests -c Release
+          dotnet test tests/ScreenSplitter.Desktop.Tests -c Release
+      - name: Build packages
+        run: sh linux/build.sh artifacts/release
+      - name: Split a real X11 screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb x11-xserver-utils x11-utils xdotool wmctrl xterm openbox i3-wm
+          chmod +x artifacts/linux-x64/ScreenSplitter
+          sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" openbox
+          echo 'font pango:monospace 8' > "$RUNNER_TEMP/i3.cfg"
+          sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" i3 -c "$RUNNER_TEMP/i3.cfg"
+      - uses: actions/upload-artifact@v4
+        with: { name: ScreenSplitter-linux, path: artifacts/release/* }
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [ windows, macos, linux ]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: release, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: release/*, generate_release_notes: true }

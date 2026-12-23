@@ -22,6 +22,7 @@
   <ItemGroup>
     <EmbeddedResource Include="../ScreenSplitter.App/Assets/ScreenSplitter.png" LogicalName="ScreenSplitter.png" />
     <ProjectReference Include="../ScreenSplitter.Core/ScreenSplitter.Core.csproj" />
+    <InternalsVisibleTo Include="ScreenSplitter.Desktop.Tests" />
   </ItemGroup>
 
 </Project>

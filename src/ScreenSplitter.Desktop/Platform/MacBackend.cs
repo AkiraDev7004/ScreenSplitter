@@ -20,18 +20,21 @@ namespace ScreenSplitter.Desktop.Platform;
 public sealed class MacBackend : ISplitBackend
 {
     // Exit codes of the engine (macos/Engine/Sources/ScreenSplitterEngine/main.swift)
-    private const int ExitPermission = 3, ExitEmergency = 4, ExitDisplayGone = 10;
+    private const int ExitPermission = 3, ExitEmergency = 4, ExitDisplayGone = 10, ExitLocked = 11;
 
     private sealed record EngineDisplay(string Uuid, string Name, int X, int Y, int Width, int Height, int RefreshHz, bool Primary);
     private sealed record EngineEvent(string Event, string? Code, string? Message);
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
-    private static string EnginePath => Path.Combine(AppContext.BaseDirectory, "screensplitter-engine");
+    /// <summary>Engine program and time between two checks (changed by tests only).</summary>
+    internal string EnginePath { get; init; } = Path.Combine(AppContext.BaseDirectory, "screensplitter-engine");
+    internal TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(1.5);
 
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly List<DateTime> _restarts = new();
     private Process? _engine;
     private LayoutDefinition? _layout;
+    private volatile string? _lastErrorCode;
     private bool _disposed;
 
     public bool RequiresRunningApp => true;
@@ -53,7 +56,7 @@ public sealed class MacBackend : ISplitBackend
         if (r.ExitCode == ExitPermission)
             return new(ReadinessLevel.Blocked,
                 "ScreenSplitter braucht die Freigabe „Bildschirmaufnahme“, um die virtuellen Monitore auf deinen Bildschirm zu zeichnen. " +
-                "Es wird nichts gespeichert oder gesendet. Nach dem Einschalten ScreenSplitter beenden und neu öffnen.",
+                "Es wird nichts gespeichert oder gesendet. Die zweite Abfrage „Bedienungshilfen“ ist optional: Damit ziehen offene Fenster automatisch auf die neuen Monitore um.",
                 "Freigabe öffnen", () =>
                 {
                     ProcessRunner.Run(EnginePath, new[] { "permission", "--request" }, 60000);
@@ -68,7 +71,15 @@ public sealed class MacBackend : ISplitBackend
         try
         {
             StopEngine();
-            string? error = await StartEngineAsync(layout);
+            string? error = null;
+            // "capture": macOS mixed up the pictures of the virtual displays. Creating
+            // them again (new engine process) resolves that.
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                error = await StartEngineAsync(layout);
+                if (error == null || _lastErrorCode != "capture") break;
+                await Task.Delay(1000);
+            }
             _layout = error == null ? layout.Clone() : null;
             _restarts.Clear();
             return error;
@@ -85,6 +96,7 @@ public sealed class MacBackend : ISplitBackend
 
     private async Task<string?> StartEngineAsync(LayoutDefinition layout)
     {
+        _lastErrorCode = null;
         string plan = Path.Combine(LayoutStore.DataDirectory, "active-plan.json");
         LayoutStore.Save(layout, plan);
 
@@ -102,7 +114,11 @@ public sealed class MacBackend : ISplitBackend
             {
                 var ev = JsonSerializer.Deserialize<EngineEvent>(e.Data, Json);
                 if (ev?.Event == "ready") ready.TrySetResult(null);
-                else if (ev?.Event == "error") ready.TrySetResult(ev.Message ?? "Unbekannter Fehler");
+                else if (ev?.Event == "error")
+                {
+                    _lastErrorCode = ev.Code;
+                    ready.TrySetResult(ev.Message ?? "Unbekannter Fehler");
+                }
             }
             catch (JsonException) { }
         };
@@ -129,35 +145,49 @@ public sealed class MacBackend : ISplitBackend
     /// <summary>The engine ended although a layout is active: explain, wait or restart.</summary>
     private async Task OnEngineExitedAsync(Process p, int code)
     {
+        LayoutDefinition layout;
         await _lock.WaitAsync();
         try
         {
             if (_disposed || _layout == null || !ReferenceEquals(_engine, p)) return;
             _engine = null;
+            layout = _layout;
 
             if (code == ExitEmergency) { Fail("Das Layout wurde mit dem Notfall-Tastenkürzel deaktiviert."); return; }
             if (code == ExitPermission) { Fail("macOS hat die Freigabe „Bildschirmaufnahme“ entzogen. Bitte in den Systemeinstellungen wieder einschalten."); return; }
-
-            if (code == ExitDisplayGone)
-            {
-                // TV switched off or Mac asleep: bring the layout back as soon as the display returns.
-                var layout = _layout;
-                _lock.Release();
-                try { while (!_disposed && ReferenceEquals(_layout, layout) && !GetDisplays().Any(d => d.Id == layout.Target.DevicePath)) await Task.Delay(3000); }
-                finally { await _lock.WaitAsync(); }
-                if (_disposed || !ReferenceEquals(_layout, layout)) return;
-            }
-            else
+            if (code is not (ExitDisplayGone or ExitLocked))
             {
                 _restarts.RemoveAll(t => DateTime.UtcNow - t > TimeSpan.FromMinutes(2));
                 if (_restarts.Count >= 3) { Fail("Die macOS-Komponente ist wiederholt abgestürzt. Das Layout wurde deaktiviert."); return; }
                 _restarts.Add(DateTime.UtcNow);
             }
-            await Task.Delay(1000); // let macOS remove the old virtual displays first
-            if (await StartEngineAsync(_layout) is { } error) Fail(error);
         }
         finally { _lock.Release(); }
+
+        // Screen locked, TV switched off or Mac asleep: the real display is back in normal
+        // use. Bring the layout back as soon as the screen is unlocked and connected. The
+        // lock is not held while waiting, so the user can switch the layout off meanwhile.
+        for (int failures = 0; ;)
+        {
+            while (StillWanted(layout) && !await Task.Run(() => CanResume(layout))) await Task.Delay(PollInterval);
+            await Task.Delay(PollInterval); // let macOS remove the old virtual displays first
+
+            await _lock.WaitAsync();
+            try
+            {
+                if (!StillWanted(layout)) return;
+                string? error = await StartEngineAsync(layout);
+                if (error == null) return;
+                if (_lastErrorCode is not ("locked" or "displayGone") && ++failures >= 3) { Fail(error); return; }
+            }
+            finally { _lock.Release(); }
+        }
     }
+
+    private bool StillWanted(LayoutDefinition layout) => !_disposed && ReferenceEquals(_layout, layout);
+
+    private bool CanResume(LayoutDefinition layout) =>
+        ProcessRunner.Run(EnginePath, new[] { "locked" }).Ok && GetDisplays().Any(d => d.Id == layout.Target.DevicePath);
 
     private void Fail(string message)
     {
