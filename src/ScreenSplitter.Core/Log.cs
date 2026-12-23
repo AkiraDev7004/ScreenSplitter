@@ -23,7 +23,9 @@ public static class Log
     {
         foreach (var baseDir in new[]
                  {
-                     Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                     Environment.GetFolderPath(OperatingSystem.IsWindows()
+                         ? Environment.SpecialFolder.CommonApplicationData
+                         : Environment.SpecialFolder.ApplicationData),
                      Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                      Path.GetTempPath(),
                  })

@@ -42,8 +42,15 @@ public static class LayoutStore
     /// <summary>Same as <see cref="JsonOptions"/> but single line (for IPC).</summary>
     public static readonly JsonSerializerOptions CompactJsonOptions = new(JsonOptions) { WriteIndented = false };
 
-    public static string DataDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ScreenSplitter");
+    /// <summary>Other data folder for tests, so they never touch the user's real layouts.</summary>
+    public static string? DataDirectoryOverride { get; set; }
+
+    public static string DataDirectory => DataDirectoryOverride ??
+        // Windows: %ProgramData% (shared with the SYSTEM service).
+        // macOS: ~/Library/Application Support, Linux: ~/.config (or $XDG_CONFIG_HOME).
+        Path.Combine(Environment.GetFolderPath(OperatingSystem.IsWindows()
+            ? Environment.SpecialFolder.CommonApplicationData
+            : Environment.SpecialFolder.ApplicationData), "ScreenSplitter");
 
     public static string LayoutDirectory => Path.Combine(DataDirectory, "Layouts");
     public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
@@ -89,8 +96,9 @@ public static class LayoutStore
     /// <summary>Makes a file name from a layout name.</summary>
     public static string ToFileName(string name)
     {
-        var invalid = Path.GetInvalidFileNameChars();
-        var clean = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
+        // Same rules on every system so layout files can be exchanged.
+        const string invalid = "<>:\"/\\|?*";
+        var clean = new string(name.Select(c => c < ' ' || invalid.Contains(c) ? '_' : c).ToArray()).Trim();
         return (string.IsNullOrEmpty(clean) ? "Layout" : clean) + ".json";
     }
 

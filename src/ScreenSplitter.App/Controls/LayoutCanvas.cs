@@ -276,6 +276,10 @@ public sealed class LayoutCanvas : FrameworkElement
         var layout = Layout;
         if (layout == null || SelectedIndex < 0 || SelectedIndex >= layout.Monitors.Count) return Edge.None;
         var r = ToScreen(layout.Monitors[SelectedIndex]);
+        // Free screen space next to the monitor belongs to the next drawing: starting a
+        // new rectangle right beside the selected one must not resize that one instead.
+        var px = ToPixels(p);
+        if (!r.Contains(p) && px.X >= 0 && px.Y >= 0 && px.X < TargetWidth && px.Y < TargetHeight) return Edge.None;
         foreach (var (edge, rect) in HandleRects(r))
         {
             var hit = rect;
