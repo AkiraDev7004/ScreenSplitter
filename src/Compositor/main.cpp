@@ -151,8 +151,12 @@ namespace
                     box.right = std::max(box.right, m.DesktopRect.right);
                     box.bottom = std::max(box.bottom, m.DesktopRect.bottom);
                 }
+                // Leave smaller clip rectangles alone: games and drag operations set
+                // their own; overriding them every 250 ms makes the mouse stutter.
                 RECT current{};
-                if (!GetClipCursor(&current) || !EqualRect(&current, &box)) ClipCursor(&box);
+                const bool inside = GetClipCursor(&current) && current.left >= box.left && current.top >= box.top &&
+                                    current.right <= box.right && current.bottom <= box.bottom;
+                if (!inside) ClipCursor(&box);
                 return;
             }
 
@@ -219,11 +223,27 @@ namespace
         y = std::max(p.top, std::min(y, p.bottom - std::min(h, p.bottom - p.top)));
 
         bool maximized = IsZoomed(hwnd) != FALSE;
-        if (maximized) ShowWindow(hwnd, SW_RESTORE);
+        if (maximized) ShowWindowAsync(hwnd, SW_RESTORE); // never block on a hung window
         SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         if (maximized) ShowWindowAsync(hwnd, SW_MAXIMIZE);
         SS_INFO(L"Moved window '%s' from the physical display to the primary virtual monitor", cls);
         return TRUE;
+    }
+
+    // Re-asserts the topmost position only if another window really covers us.
+    // Doing it unconditionally forces a z-order change in DWM every second.
+    void KeepOnTop(HWND self, const RECT& target)
+    {
+        for (HWND w = GetWindow(self, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV))
+        {
+            RECT r{}, overlap{};
+            BOOL cloaked = FALSE;
+            if (!IsWindowVisible(w) || !GetWindowRect(w, &r) || !IntersectRect(&overlap, &r, &target)) continue;
+            DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+            if (cloaked) continue;
+            SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            return;
+        }
     }
 
     void RelocateWindows(const ActiveLayout& layout, HWND self)
@@ -310,6 +330,10 @@ namespace
         bool needInit = true;
         CursorGuard cursor;
         ULONGLONG lastSecond = 0;
+        ULONGLONG lastDesktopCheck = 0;
+        ULONGLONG lastPresent = 0;
+        // Normal timeouts have ~15.6 ms granularity - far too coarse for 60 fps.
+        UniqueHandle pollTimer(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS));
         int exitCode = ExitOk;
         int initFailures = 0;
 
@@ -341,7 +365,12 @@ namespace
             }
 
             // ---- follow desktop switches (Default <-> Winlogon / UAC)
-            std::wstring desk = InputDesktopName();
+            std::wstring desk = currentDesktop;
+            if (needInit || GetTickCount64() - lastDesktopCheck >= 50)
+            {
+                lastDesktopCheck = GetTickCount64();
+                desk = InputDesktopName();
+            }
             if (desk.empty())
             {
                 Sleep(50);
@@ -434,11 +463,19 @@ namespace
                 Sleep(100);
                 continue;
             }
-            if (!presented)
+            if (presented)
             {
-                // Nothing changed: sleep a few ms (wakes on window messages or stop).
-                HANDLE waits[1] = { stopEvent ? stopEvent.get() : GetCurrentProcess() };
-                MsgWaitForMultipleObjects(stopEvent ? 1 : 0, waits, FALSE, 4, QS_ALLINPUT);
+                lastPresent = GetTickCount64();
+            }
+            else
+            {
+                // Nothing changed: look again very soon while the desktop is active,
+                // less often once it has been idle for a second.
+                LARGE_INTEGER due;
+                due.QuadPart = GetTickCount64() - lastPresent < 1000 ? -15000 : -60000; // 1.5 ms / 6 ms
+                HANDLE waits[1] = { pollTimer.get() };
+                const bool armed = pollTimer && SetWaitableTimer(pollTimer.get(), &due, 0, nullptr, nullptr, FALSE);
+                MsgWaitForMultipleObjects(armed ? 1 : 0, waits, FALSE, armed ? 50 : 1, QS_ALLINPUT);
             }
 
             cursor.Update(layout);
@@ -449,7 +486,7 @@ namespace
                 lastSecond = now;
                 if (aliveEvent) SetEvent(aliveEvent.get());
                 RelocateWindows(layout, window);
-                SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                KeepOnTop(window, layout.TargetDesktopRect);
             }
         }
 
@@ -465,7 +502,7 @@ int wmain(int argc, wchar_t** argv)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     LogInit(L"Compositor");
 
-    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.0.0 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
+    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.1.0 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
 
     if (argc == 3 && _wcsicmp(argv[1], L"--run") == 0) return RunCompositor(argv[2]);
     if (argc == 3 && _wcsicmp(argv[1], L"--snapshot") == 0) return SaveSnapshot(argv[2]) ? ExitOk : ExitFatal;
@@ -476,7 +513,7 @@ int wmain(int argc, wchar_t** argv)
     }
     if (argc == 2 && _wcsicmp(argv[1], L"--probe") == 0) return RunProbe();
 
-    fwprintf(stderr, L"ScreenSplitterCompositor 1.0.0\n"
+    fwprintf(stderr, L"ScreenSplitterCompositor 1.1.0\n"
                      L"  --run <plan.txt> | --snapshot <file> | --restore <file> | --probe\n");
     return ExitUsage;
 }

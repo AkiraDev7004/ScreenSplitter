@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] – unreleased
+
+### Fixed
+- Windows: stutter and laggy mouse pointer while a layout is active. The frame pacing introduced
+  in the last 1.0.0 build waited for the swap chain a second time without having presented, which
+  blocked the output for up to ~50 ms after every quiet moment. Measured with a hidden-window
+  benchmark: change-to-output time while typing 30 ms → 1 ms on average (max. 66 → 3 ms).
+- Windows: the compositor no longer overrides the mouse confinement of games, no longer changes
+  the window order every second, and never waits for hung windows.
+
 ## [1.0.0] – 2026-11-15
 
 ### Added
@@ -32,7 +42,8 @@ project uses [Semantic Versioning](https://semver.org/).
   rendering; `sstool status` reports the rendering path and the driver host memory limit.
 - Compositor copies only changed regions (DXGI dirty/move rects) and presents only when the
   desktop or the cursor changed – large CPU/GPU savings, especially at 4K.
-
+- Automatic software-rendering fallback (WARP) when the GPU driver refuses to create a
+  Direct3D device inside the UMDF host process; reported by `sstool status` and the service.
 - Low latency presentation: the driver declares a hardware cursor (Windows no longer draws the
   pointer into the frames), the compositor draws the cursor at its live position, keeps at most
   one frame queued (waitable swap chain), runs with high priority (MMCSS "DisplayPostProcessing")
@@ -42,5 +53,3 @@ project uses [Semantic Versioning](https://semver.org/).
 - Editor: drawn rectangles disappeared and moves/resizes were undone when the mouse button was
   released (mouse-capture release was treated as an aborted drag). Rectangles drawn smaller than
   the minimum size are now enlarged instead of being dropped.
-- Automatic software-rendering fallback (WARP) when the GPU driver refuses to create a
-  Direct3D device inside the UMDF host process; reported by `sstool status` and the service.

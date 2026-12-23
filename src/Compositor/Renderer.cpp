@@ -52,6 +52,8 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         m_Height = (UINT)(layout.TargetDesktopRect.bottom - layout.TargetDesktopRect.top);
         m_DeviceLost = false;
         m_ForcePresent = true;
+        m_HaveFrameSlot = false;
+        m_LastPresentTick = GetTickCount64();
 
         HRESULT hr = CreateDXGIFactory2(0, IID_PPV_ARGS(&m_Factory));
         if (FAILED(hr)) { error = L"CreateDXGIFactory2: " + HrToString(hr); return false; }
@@ -642,7 +644,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
     {
         ULONGLONG now = GetTickCount64();
         if (m_StatsStart == 0) { m_StatsStart = now; return; }
-        if (now - m_StatsStart < 10000) return;
+        if (now - m_StatsStart < 60000) return;
         double secs = (now - m_StatsStart) / 1000.0;
         UINT withFrame = 0;
         for (const auto& s : m_Sources) if (s->HasFrame) ++withFrame;
@@ -805,7 +807,16 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
 
         // Wait until the swap chain can take a frame (max. 1 queued) so the
         // content captured below is as recent as possible.
-        if (m_LatencyWait) WaitForSingleObjectEx(m_LatencyWait, 40, TRUE);
+        // The waitable object is a semaphore: it is released once per Present().
+        // It must therefore be waited on exactly ONCE per presented frame.
+        // Waiting again without having presented runs into the timeout and
+        // stalls the whole output (including the mouse pointer) for ~50 ms.
+        if (!m_HaveFrameSlot)
+        {
+            m_HaveFrameSlot = !m_LatencyWait || WaitForSingleObjectEx(m_LatencyWait, 40, TRUE) == WAIT_OBJECT_0 ||
+                              GetTickCount64() - m_LastPresentTick > 1000; // safety net (display off, occluded, ...)
+            if (!m_HaveFrameSlot) return true;
+        }
 
         for (auto& s : m_Sources) CaptureSourceFrame(*s);
         UpdateCursorLive();
@@ -874,6 +885,8 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
             m_DeviceLost = true;
             return false;
         }
+        m_HaveFrameSlot = false;
+        m_LastPresentTick = GetTickCount64();
         ++m_FramesPresented;
         if (presented) *presented = true;
         LogStats();

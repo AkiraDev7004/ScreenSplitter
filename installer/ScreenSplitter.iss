@@ -3,7 +3,7 @@
 ;  Copyright (c) 2026 ScreenSplitter contributors. MIT License.
 ;
 ;  Built by build\Build-All.ps1:
-;    ISCC.exe /DStagingDir=<staging> /DOutputDir=<output> /DAppVersion=1.0.0 installer\ScreenSplitter.iss
+;    ISCC.exe /DStagingDir=<staging> /DOutputDir=<output> /DAppVersion=1.1.0 installer\ScreenSplitter.iss
 ;
 ;  Installs:
 ;    * application, Windows service "ScreenSplitter" (auto start, restart on failure)
@@ -13,7 +13,7 @@
 ; ============================================================================
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 #ifndef StagingDir
   #define StagingDir "..\artifacts\staging"

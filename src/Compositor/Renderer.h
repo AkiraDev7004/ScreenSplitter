@@ -110,10 +110,12 @@ namespace ss
         bool m_ForcePresent = true;
         bool m_CursorShapeChanged = false;
         HANDLE m_LatencyWait = nullptr;
+        bool m_HaveFrameSlot = false;      // latency semaphore acquired, Present() still due
+        ULONGLONG m_LastPresentTick = 0;
         bool m_LastCursorVisible = false;
         POINT m_LastCursorPos{};
 
-        // statistics (logged every 10 s)
+        // statistics (logged every 60 s)
         ULONGLONG m_StatsStart = 0;
         UINT m_FramesPresented = 0;
         UINT m_FramesCaptured = 0;

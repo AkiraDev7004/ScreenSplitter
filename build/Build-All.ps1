@@ -21,7 +21,7 @@
 [CmdletBinding()]
 param(
     [string]$OutputDir = 'D:\Windowarrangement\Build',
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.1.0',
     [int]$BuildNumber = 0,
     [switch]$SkipTests,
     [switch]$SkipInstaller

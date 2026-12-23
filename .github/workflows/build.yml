@@ -26,7 +26,7 @@ jobs:
       - name: Build all
         shell: pwsh
         run: |
-          $version = '1.0.0'
+          $version = '1.1.0'
           if ('${{ github.ref_type }}' -eq 'tag') { $version = '${{ github.ref_name }}'.TrimStart('v') }
           ./build/Build-All.ps1 -OutputDir "${{ github.workspace }}/artifacts/release" -Version $version -BuildNumber ${{ github.run_number }}
 
