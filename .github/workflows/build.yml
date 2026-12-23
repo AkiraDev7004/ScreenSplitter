@@ -48,15 +48,19 @@ jobs:
           dotnet test tests/ScreenSplitter.Desktop.Tests -c Release
       - name: Build app and disk image
         run: bash macos/build.sh artifacts/release
+      - uses: actions/upload-artifact@v4
+        with: { name: "ScreenSplitter-macos-${{ matrix.arch }}", path: artifacts/release/* }
       - name: Self test with real virtual displays
         # Creates two virtual displays on this Mac, arranges them and, if screen
-        # recording is allowed, checks the captured pictures.
+        # recording is allowed, checks the captured pictures. A green job without the
+        # second part does not prove that the picture is shown.
         run: |
           E=artifacts/macos-${{ matrix.arch }}/ScreenSplitter.app/Contents/Helpers/screensplitter-engine
           "$E" list
-          "$E" selftest
-      - uses: actions/upload-artifact@v4
-        with: { name: "ScreenSplitter-macos-${{ matrix.arch }}", path: artifacts/release/* }
+          "$E" selftest | tee selftest.txt
+          exit_code=${PIPESTATUS[0]}
+          if grep -q "capture skipped" selftest.txt; then echo "::warning title=macOS self test::Only the virtual displays were tested. Capturing needs the screen recording permission, which this runner does not grant."; fi
+          exit $exit_code
 
   linux:
     runs-on: ubuntu-24.04

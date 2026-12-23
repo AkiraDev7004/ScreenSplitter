@@ -18,8 +18,8 @@ enum WindowRescue {
         var owners = Set<pid_t>()
         for w in windows where (w[kCGWindowLayer as String] as? Int) == 0 {
             guard let pid = w[kCGWindowOwnerPID as String] as? Int, pid != Int(getpid()),
-                  let dictionary = w[kCGWindowBounds as String] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation: dictionary) else { continue }
+                  let dictionary = w[kCGWindowBounds as String] as? [String: Any],
+                  let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary) else { continue }
             if sourceRect.contains(CGPoint(x: bounds.midX, y: bounds.midY)) { owners.insert(pid_t(pid)) }
         }
 

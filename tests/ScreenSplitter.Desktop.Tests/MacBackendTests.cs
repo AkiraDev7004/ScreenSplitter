@@ -40,9 +40,29 @@ public sealed class MacBackendTests : IDisposable
         Monitors = LayoutPresets.All[0].Build(3840, 2160),
     };
 
-    private void Set(string file, string content = "") => File.WriteAllText(Path.Combine(_dir, file), content);
+    // The stand-in reads and writes the same files at any moment: publish them complete
+    // (rename) and never lock them.
+    private void Set(string file, string content = "")
+    {
+        string temp = Path.Combine(_dir, file + ".tmp");
+        File.WriteAllText(temp, content);
+        File.Move(temp, Path.Combine(_dir, file));
+    }
+
     private void Clear(string file) => File.Delete(Path.Combine(_dir, file));
-    private int Starts => File.Exists(Path.Combine(_dir, "starts")) ? File.ReadAllLines(Path.Combine(_dir, "starts")).Length : 0;
+
+    private int Starts
+    {
+        get
+        {
+            string file = Path.Combine(_dir, "starts");
+            if (!File.Exists(file)) return 0;
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            int lines = 0;
+            for (int b; (b = stream.ReadByte()) >= 0;) if (b == '\n') lines++;
+            return lines;
+        }
+    }
 
     private static async Task Until(Func<bool> condition)
     {

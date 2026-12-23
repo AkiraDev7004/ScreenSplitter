@@ -11,7 +11,7 @@ switch (args[0])
         Console.WriteLine(Has("nodisplay") ? "[]" : """[{"id":1,"uuid":"TV-1","name":"TV","x":0,"y":0,"width":3840,"height":2160,"scale":2,"refreshHz":60,"primary":true,"millimetersPerPixel":0.4}]""");
         return 0;
     case "run":
-        File.AppendAllText(Path.Combine(dir, "starts"), "x\n");
+        using (var starts = new FileStream(Path.Combine(dir, "starts"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) starts.Write("x\n"u8);
         if (Has("locked")) return Error("locked", 11);
         if (Has("nodisplay")) return Error("displayGone", 10);
         if (Has("confuse")) { File.Delete(Path.Combine(dir, "confuse")); return Error("capture", 6); }
