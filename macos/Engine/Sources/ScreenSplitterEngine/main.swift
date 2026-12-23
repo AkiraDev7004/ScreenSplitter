@@ -14,7 +14,8 @@ import EngineCore
 /// so this one must not look at displays before the virtual ones exist.
 func displaysFromChild() -> [DisplayInfo] {
     let child = Process(), pipe = Pipe()
-    child.executableURL = Bundle.main.executableURL
+    // Not Bundle.main: inside an app bundle that can be the program of the app.
+    child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
     child.arguments = ["list"]
     child.standardOutput = pipe
     do { try child.run() } catch { return [] }
@@ -23,7 +24,7 @@ func displaysFromChild() -> [DisplayInfo] {
     return (try? JSONDecoder().decode([DisplayInfo].self, from: data)) ?? []
 }
 
-func start(_ plan: Plan, _ displays: [DisplayInfo], selfTest: Bool) -> Never {
+@MainActor func start(_ plan: Plan, _ displays: [DisplayInfo], selfTest: Bool) -> Never {
     guard let physical = displays.first(where: { $0.uuid == plan.target.devicePath }) else { fail(.displayGone, "Der Bildschirm des Layouts ist nicht angeschlossen.") }
     guard physical.width == plan.target.width, physical.height == plan.target.height else {
         fail(.failed, "Der Bildschirm hat jetzt \(physical.width) × \(physical.height) Pixel, das Layout ist für \(plan.target.width) × \(plan.target.height). Bitte im Editor neu auswählen.")
@@ -44,7 +45,7 @@ func start(_ plan: Plan, _ displays: [DisplayInfo], selfTest: Bool) -> Never {
 let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "list":
-    let data = try JSONEncoder().encode(Displays.physical())
+    let data = try JSONEncoder().encode(MainActor.assumeIsolated { Displays.physical() })
     print(String(data: data, encoding: .utf8)!)
 
 case "permission":
@@ -66,18 +67,19 @@ case "run" where arguments.count == 2:
         while readLine() != nil {}
         exit(ExitCode.ok.rawValue)
     }
-    start(plan, displaysFromChild(), selfTest: false)
+    MainActor.assumeIsolated { start(plan, displaysFromChild(), selfTest: false) }
 
 case "selftest":
     let displays = displaysFromChild()
     guard let main = displays.first(where: { $0.primary }) ?? displays.first else { fail(.displayGone, "no display") }
     let half = main.width / 4 * 2
-    start(Plan(target: .init(devicePath: main.uuid, width: main.width, height: main.height), monitors: [
+    let plan = Plan(target: .init(devicePath: main.uuid, width: main.width, height: main.height), monitors: [
         .init(x: 0, y: 0, width: half, height: main.height, isPrimary: true),
         .init(x: half, y: 0, width: main.width - half, height: main.height, isPrimary: false),
-    ]), displays, selfTest: true)
+    ])
+    MainActor.assumeIsolated { start(plan, displays, selfTest: true) }
 
 default:
-    FileHandle.standardError.write(Data("usage: screensplitter-engine list | permission [--request] | run <layout.json> | selftest\n".utf8))
+    FileHandle.standardError.write(Data("usage: screensplitter-engine list | permission [--request] | locked | run <layout.json> | selftest\n".utf8))
     exit(ExitCode.usage.rawValue)
 }

@@ -37,9 +37,17 @@ func emit(_ event: String, code: String? = nil, message: String? = nil) {
     }
 }
 
+/// The split display, set as soon as this process may ask CoreGraphics about it.
+var splitDisplay = kCGNullDirectDisplay
+
 func fail(_ reason: ExitCode, _ message: String) -> Never {
-    // macOS also stops captures when it locks the screen.
-    let code = reason == .capture && isScreenLocked() ? ExitCode.locked : reason
+    // Locking the screen and display sleep also end captures and virtual displays.
+    // That is no error: the app waits and starts the engine again afterwards.
+    var code = reason
+    if reason == .capture || reason == .failed {
+        if isScreenLocked() { code = .locked }
+        else if splitDisplay != kCGNullDirectDisplay && CGDisplayIsAsleep(splitDisplay) != 0 { code = .displayGone }
+    }
     emit("error", code: "\(code)", message: message)
     exit(code.rawValue)
 }
@@ -70,7 +78,7 @@ private final class CoverWindow: NSWindow {
     }
 }
 
-final class Engine: NSObject, NSApplicationDelegate {
+@MainActor final class Engine: NSObject, NSApplicationDelegate {
     private let plan: Plan
     private let physical: DisplayInfo
     private let others: [DisplayInfo]
@@ -112,6 +120,7 @@ final class Engine: NSObject, NSApplicationDelegate {
             ids.append(SSVirtualDisplayID(display))
         }
 
+        splitDisplay = physical.id
         guard wait(10, until: { self.ids.allSatisfy { CGDisplayIsActive($0) != 0 || CGDisplayIsInMirrorSet($0) != 0 } })
         else { fail(.failed, "Die virtuellen Monitore wurden von macOS nicht aktiviert.") }
 
@@ -233,6 +242,8 @@ final class Engine: NSObject, NSApplicationDelegate {
             }
             stream.onStop = { error in
                 if let e = error as? SCStreamError, e.code == .userDeclined { fail(.permission, "Die Freigabe „Bildschirmaufnahme“ fehlt.") }
+                // SCStreamError.userStopped: "Stop sharing" in the menu bar of macOS.
+                if (error as NSError).code == -3817 { fail(.emergency, "Die Bildschirmaufnahme wurde im macOS-Menü beendet.") }
                 fail(.capture, "Die Bildübertragung wurde unterbrochen: \(error.localizedDescription)")
             }
             streams.append(stream)
@@ -272,9 +283,9 @@ final class Engine: NSObject, NSApplicationDelegate {
 
     private func startSupervision() {
         // Keep the mouse out of the covered physical display.
-        let cursor = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in self?.guardCursor() }
+        let cursor = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.guardCursor() } }
         RunLoop.main.add(cursor, forMode: .common)
-        let rescue = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.rescueWindows() }
+        let rescue = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.rescueWindows() } }
         RunLoop.main.add(rescue, forMode: .common)
         timers = [cursor, rescue]
         rescueWindows()
@@ -302,7 +313,7 @@ final class Engine: NSObject, NSApplicationDelegate {
     /// Emergency shortcut Control+Option+Shift+F12 (needs no permission).
     private func registerHotKey() {
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in exit(ExitCode.emergency.rawValue) }, 1, &type, nil, nil)
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ -> OSStatus in exit(ExitCode.emergency.rawValue) }, 1, &type, nil, nil)
         var reference: EventHotKeyRef?
         RegisterEventHotKey(UInt32(kVK_F12), UInt32(controlKey | optionKey | shiftKey), EventHotKeyID(signature: 0x5353_504C, id: 1), GetApplicationEventTarget(), 0, &reference)
     }

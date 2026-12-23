@@ -27,7 +27,7 @@ public sealed class MacBackend : ISplitBackend
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     /// <summary>Engine program and time between two checks (changed by tests only).</summary>
-    internal string EnginePath { get; init; } = Path.Combine(AppContext.BaseDirectory, "screensplitter-engine");
+    internal string EnginePath { get; init; } = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Helpers", "screensplitter-engine"));
     internal TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(1.5);
 
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -105,9 +105,11 @@ public sealed class MacBackend : ISplitBackend
         psi.ArgumentList.Add(plan);
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var ready = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var outputEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         p.OutputDataReceived += (_, e) =>
         {
+            if (e.Data == null) { outputEnded.TrySetResult(); return; }
             if (string.IsNullOrWhiteSpace(e.Data)) return;
             Log.Info("engine: " + e.Data);
             try
@@ -123,10 +125,15 @@ public sealed class MacBackend : ISplitBackend
             catch (JsonException) { }
         };
         p.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log.Warn("engine: " + e.Data); };
-        p.Exited += (_, _) =>
+        p.Exited += async (_, _) =>
         {
-            int code = p.ExitCode;
+            int code;
+            try { code = p.ExitCode; }
+            catch (InvalidOperationException) { return; } // stopped and disposed by us meanwhile
             Log.Info($"engine exited with code {code}");
+            // The exit is often reported before the last line of output has been read. That
+            // line says why the engine ended, so it goes first.
+            await Task.WhenAny(outputEnded.Task, Task.Delay(2000));
             if (!ready.TrySetResult($"Die macOS-Komponente wurde unerwartet beendet (Code {code}).")) _ = OnEngineExitedAsync(p, code);
         };
 
@@ -153,7 +160,7 @@ public sealed class MacBackend : ISplitBackend
             _engine = null;
             layout = _layout;
 
-            if (code == ExitEmergency) { Fail("Das Layout wurde mit dem Notfall-Tastenkürzel deaktiviert."); return; }
+            if (code == ExitEmergency) { Fail("Das Layout wurde mit dem Notfall-Tastenkürzel oder im macOS-Menü ausgeschaltet."); return; }
             if (code == ExitPermission) { Fail("macOS hat die Freigabe „Bildschirmaufnahme“ entzogen. Bitte in den Systemeinstellungen wieder einschalten."); return; }
             if (code is not (ExitDisplayGone or ExitLocked))
             {

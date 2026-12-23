@@ -23,11 +23,11 @@ command -v dotnet >/dev/null || { echo ".NET 10 SDK is missing: https://dotnet.m
 WORK="artifacts/macos-$ARCH"
 APP="$WORK/ScreenSplitter.app"
 rm -rf "$WORK"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources" "$OUT"
 
 echo "== engine ($ARCH)"
 swift build --package-path macos/Engine -c release --arch "$ARCH"
-cp "$(swift build --package-path macos/Engine -c release --arch "$ARCH" --show-bin-path)/screensplitter-engine" "$APP/Contents/MacOS/"
+cp "$(swift build --package-path macos/Engine -c release --arch "$ARCH" --show-bin-path)/screensplitter-engine" "$APP/Contents/Helpers/"
 
 echo "== app ($RID)"
 dotnet publish src/ScreenSplitter.Desktop -c Release -r "$RID" --self-contained true -o "$APP/Contents/MacOS" --nologo -v q \
@@ -47,7 +47,7 @@ cp LICENSE NOTICE.md "$APP/Contents/Resources/"
 
 echo "== sign ($SIGN_ID)"
 # Inside out: libraries and helpers first, the bundle last.
-find "$APP/Contents/MacOS" -type f ! -name ScreenSplitter -print0 | while IFS= read -r -d '' f; do codesign --force --sign "$SIGN_ID" "$f"; done
+find "$APP/Contents/MacOS" "$APP/Contents/Helpers" -type f ! -name ScreenSplitter -print0 | while IFS= read -r -d '' f; do codesign --force --sign "$SIGN_ID" "$f"; done
 codesign --force --sign "$SIGN_ID" "$APP"
 codesign --verify --deep --strict "$APP"
 

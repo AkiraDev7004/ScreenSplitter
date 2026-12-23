@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, arch: arm64 }
+          - { os: macos-26, arch: arm64 }
           - { os: macos-15-intel, arch: x86_64 }
     runs-on: ${{ matrix.os }}
     steps:
@@ -52,7 +52,7 @@ jobs:
         # Creates two virtual displays on this Mac, arranges them and, if screen
         # recording is allowed, checks the captured pictures.
         run: |
-          E=artifacts/macos-${{ matrix.arch }}/ScreenSplitter.app/Contents/MacOS/screensplitter-engine
+          E=artifacts/macos-${{ matrix.arch }}/ScreenSplitter.app/Contents/Helpers/screensplitter-engine
           "$E" list
           "$E" selftest
       - uses: actions/upload-artifact@v4

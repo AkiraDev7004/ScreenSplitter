@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.0-blue" />
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D6" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.1.0-blue" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20(experimental)%20%7C%20Linux%20X11%20(partial)-0078D6" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green" />
 </p>
 
@@ -44,6 +44,19 @@ nutzen? ScreenSplitter teilt ihn in frei gezeichnete Bereiche auf, die Windows a
 - funktioniert schon auf dem **Anmelde- und Sperrbildschirm** und bei **UAC-Abfragen**
 
 Kostenlos, Open Source, ohne Konto, ohne Cloud.
+
+### Welche Systeme?
+
+| System | Stand | Anleitung |
+|---|---|---|
+| **Windows 10 / 11** (64 Bit) | ✅ vollständig, im Alltag erprobt | hier und in der [Bedienungsanleitung](docs/USAGE.md) |
+| **macOS** (empfohlen ab 15) | 🧪 geschrieben, aber **noch nie auf einem echten Mac gelaufen** | [docs/MACOS.md](docs/MACOS.md) |
+| **Linux mit X11** und Openbox, i3 oder Metacity | ✅ auf virtuellen Bildschirmen getestet | [docs/LINUX.md](docs/LINUX.md) |
+| Linux mit GNOME, KDE, XFCE, Cinnamon oder Wayland | ❌ geht noch nicht, das Programm sagt es dir | [warum?](docs/LINUX.md) |
+
+Der Rest dieser Seite beschreibt die Windows-Version. Unter macOS und Linux sieht der Editor so aus:
+
+<p align="center"><img src="docs/screenshots/editor-mac-linux.png" width="700" alt="Editor unter macOS und Linux" /></p>
 
 ### Features
 
@@ -85,7 +98,7 @@ flowchart LR
 
 ### Installation
 
-1. **[Neueste Version herunterladen](../../releases/latest)** → `ScreenSplitter-Setup-1.0.0.exe`
+1. **[Neueste Version herunterladen](../../releases/latest)** → `ScreenSplitter-Setup-1.1.0.exe`
 2. Setup ausführen, UAC bestätigen, Option **„Mit Windows starten“** nach Wunsch.
 3. Fertig – ScreenSplitter startet im Infobereich der Taskleiste.
 
@@ -179,7 +192,7 @@ auf Wunsch auch alle Layouts. Wurde Testsigning aktiviert: `scripts\Disable-Test
 Voraussetzungen:
 
 - Visual Studio 2022 oder Build Tools 2022 mit **C++-Desktopentwicklung** (Toolset v143) und Windows SDK 10.0.26100
-- .NET SDK 8 oder neuer
+- .NET SDK 10 (für die Tests zusätzlich die .NET-8-Laufzeit)
 - Inno Setup 6 – `winget install JRSoftware.InnoSetup`
 - Das **WDK muss nicht installiert sein**: es wird automatisch als NuGet-Paket geladen.
 
@@ -189,7 +202,8 @@ cd ScreenSplitter
 powershell -ExecutionPolicy Bypass -File build\Build-All.ps1 -OutputDir .\artifacts\release
 ```
 
-Ergebnis: `ScreenSplitter-Setup-1.0.0.exe`, `ScreenSplitter-1.0.0-portable-x64.zip`, `SHA256SUMS.txt`.
+Ergebnis: `ScreenSplitter-Setup-1.1.0.exe`, `ScreenSplitter-1.1.0-portable-x64.zip`, `SHA256SUMS.txt`.
+macOS: `bash macos/build.sh` (auf einem Mac), Linux: `sh linux/build.sh`.
 Beim ersten Build wird ein selbstsigniertes Code-Signing-Zertifikat im Benutzerspeicher angelegt; für eigene Releases
 eigenes Zertifikat verwenden. GitHub Actions baut bei jedem Push automatisch (`.github/workflows/build.yml`).
 
@@ -199,7 +213,10 @@ src/DriverTool                 sstool.exe – Treiberinstallation/-diagnose (C++
 src/Compositor                 ScreenSplitterCompositor.exe (C++, D3D11, DXGI Desktop Duplication)
 src/ScreenSplitter.Core        gemeinsame Bibliothek (Layouts, IPC, Treiber-Client)
 src/ScreenSplitter.Service     Windows-Dienst (C#)
-src/ScreenSplitter.App         Editor + Tray (C#, WPF)
+src/ScreenSplitter.App         Editor + Tray für Windows (C#, WPF)
+src/ScreenSplitter.Desktop     Editor + Tray für macOS und Linux (C#, Avalonia)
+macos/                         macOS-Komponente (Swift) und App-Paket
+linux/                         Linux-Pakete, Installation, Test mit virtuellem Bildschirm
 tests/                         Unit-Tests
 installer/                     Inno-Setup-Skript
 scripts/                       Treiber-, Testsigning- und Entwickler-Testskripte
@@ -226,6 +243,17 @@ ScreenSplitter splits one large display – e.g. a **4K TV** – into freely dra
 maximized windows only fill their area, *Win + arrow keys*, taskbar and full-screen apps behave like with
 multiple monitors – even on the login and lock screen and for UAC prompts. Free and open source.
 
+### Platforms
+
+| Platform | State | Guide |
+|---|---|---|
+| **Windows 10 / 11** (64-bit) | ✅ complete, in daily use | below |
+| **macOS** (15+ recommended) | 🧪 written, but it has **never run on a real Mac yet** | [docs/MACOS.md](docs/MACOS.md#english-summary) |
+| **Linux on X11** with Openbox, i3 or Metacity | ✅ tested on virtual screens | [docs/LINUX.md](docs/LINUX.md#english-summary) |
+| Linux with GNOME, KDE, XFCE, Cinnamon or Wayland | ❌ not supported yet, the program tells you | [docs/LINUX.md](docs/LINUX.md#english-summary) |
+
+The rest of this page describes the Windows version.
+
 ### Features
 
 - Own **Indirect Display Driver (IddCx)** – up to 16 monitors, any resolution
@@ -244,7 +272,7 @@ Windows 11 or Windows 10 1903+ (64-bit), DirectX 11 GPU, administrator rights fo
 
 ### Installation
 
-Download `ScreenSplitter-Setup-1.0.0.exe` from the [latest release](../../releases/latest) and run it.
+Download `ScreenSplitter-Setup-1.1.0.exe` from the [latest release](../../releases/latest) and run it.
 The driver is signed with a **self-signed certificate** which the setup imports into the machine's
 *Trusted Root* and *Trusted Publishers* stores (only where missing). For this user-mode driver that is normally
 enough – **test signing is usually not required**. If Windows still rejects the driver, the setup offers to enable
@@ -267,7 +295,7 @@ Details (German): [docs/USAGE.md](docs/USAGE.md).
 - **Resolution in Windows settings** – fixed per monitor (its rectangle); scaling (DPI) is adjustable and remembered.
 - **Multiple physical displays** – supported; only the selected one is split.
 - **DRM video is black** – protected content cannot be captured (Windows restriction).
-- **HDR / touch** – not supported in 1.0.
+- **HDR / touch** – not supported.
 - **"Rendering: software"** – the GPU driver refused a device inside the driver host; ScreenSplitter falls back to
   WARP automatically (works, costs some CPU).
 - **Logs** – `C:\ProgramData\ScreenSplitter\Logs\`; driver status: `sstool status`.
@@ -278,7 +306,7 @@ Details (German): [docs/USAGE.md](docs/USAGE.md).
 
 ### Build from source
 
-Visual Studio 2022 / Build Tools 2022 with C++ (v143) and Windows SDK 10.0.26100, .NET SDK 8+, Inno Setup 6.
+Visual Studio 2022 / Build Tools 2022 with C++ (v143) and Windows SDK 10.0.26100, .NET SDK 10 (plus the .NET 8 runtime for the tests), Inno Setup 6.
 The WDK is restored automatically from NuGet.
 
 ```powershell

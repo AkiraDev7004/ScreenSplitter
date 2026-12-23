@@ -8,7 +8,8 @@
 
 ## Voraussetzungen
 
-- macOS 13 oder neuer, Apple-Chip oder Intel
+- macOS 15 oder neuer empfohlen, Apple-Chip oder Intel (13 und 14 sind erlaubt, werden von .NET 10 aber
+  [nicht offiziell unterstützt](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md))
 - Freigabe **Bildschirmaufnahme** (zwingend): Nur so darf ein Programm die virtuellen Monitore auf den echten
   Bildschirm zeichnen. Es wird nichts gespeichert oder gesendet.
 - Freigabe **Bedienungshilfen** (optional): Damit ziehen offene Fenster beim Aktivieren automatisch um.
@@ -30,7 +31,7 @@ Das Ergebnis ist `ScreenSplitter-1.1.0-macos-arm64.dmg`. Öffnen und ScreenSplit
 ### Selbsttest
 
 ```sh
-artifacts/macos-arm64/ScreenSplitter.app/Contents/MacOS/screensplitter-engine selftest
+artifacts/macos-arm64/ScreenSplitter.app/Contents/Helpers/screensplitter-engine selftest
 ```
 
 Teilt den Hauptbildschirm für einen Moment in zwei Hälften und meldet, ob macOS die virtuellen Monitore angelegt,
@@ -53,7 +54,7 @@ Die virtuellen Monitore stehen in *Systemeinstellungen › Displays* als „Scre
 | Programm stürzt ab oder wird beendet | macOS entfernt die virtuellen Monitore und stellt die alte Anordnung her |
 | **⌃⌥⇧F12** (auf Mac-Tastaturen ggf. mit fn) | Layout sofort aus |
 | Mac wird gesperrt | der echte Bildschirm zeigt den Sperrbildschirm, nach dem Entsperren kommt das Layout zurück |
-| Fernseher aus oder abgesteckt | Layout pausiert und kommt zurück, sobald er wieder da ist |
+| Fernseher aus, abgesteckt oder im Ruhezustand | Layout pausiert und kommt zurück, sobald er wieder da ist |
 | macOS vertauscht die Bilder ([bekanntes Problem](https://developer.apple.com/forums/thread/786829)) | wird beim Start über ein kurz sichtbares Streifenmuster erkannt und korrigiert |
 
 ## Grenzen

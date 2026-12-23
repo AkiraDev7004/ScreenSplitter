@@ -38,16 +38,17 @@ enum Displays {
 
     static func isOurs(_ id: CGDirectDisplayID) -> Bool { CGDisplayVendorNumber(id) == SSVirtualDisplayVendor }
 
-    static func physical() -> [DisplayInfo] {
-        let screens = NSScreen.screens
-        return active().filter { !isOurs($0) }.compactMap { id in
+    /// Connected physical displays that are switched on (not in display sleep).
+    @MainActor static func physical() -> [DisplayInfo] {
+        let names = Dictionary(NSScreen.screens.map { ($0.displayID, $0.localizedName) }, uniquingKeysWith: { first, _ in first })
+        return active().filter { !isOurs($0) && CGDisplayIsAsleep($0) == 0 }.compactMap { id in
             guard let mode = CGDisplayCopyDisplayMode(id), let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
                   let uuidText = CFUUIDCreateString(nil, uuid) as String? else { return nil }
             let bounds = CGDisplayBounds(id)
             let millimeters = CGDisplayScreenSize(id).width
             return DisplayInfo(
                 id: id, uuid: uuidText,
-                name: screens.first { $0.displayID == id }?.localizedName ?? "Bildschirm \(id)",
+                name: names[id] ?? "Bildschirm \(id)",
                 x: Int(bounds.minX), y: Int(bounds.minY),
                 width: mode.pixelWidth, height: mode.pixelHeight,
                 scale: max(1, Int((Double(mode.pixelWidth) / Double(max(1, mode.width))).rounded())),

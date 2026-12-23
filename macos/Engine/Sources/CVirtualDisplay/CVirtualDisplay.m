@@ -73,6 +73,10 @@ NSObject *SSCreateVirtualDisplay(NSString *name, uint32_t serial, uint32_t width
   CGVirtualDisplaySettings *settings = [[NSClassFromString(@"CGVirtualDisplaySettings") alloc] init];
   settings.hiDPI = scale > 1 ? 1 : 0;
   settings.modes = @[ [[NSClassFromString(@"CGVirtualDisplayMode") alloc] initWithWidth:width height:height refreshRate:refreshRate] ];
+  if ([display applySettings:settings]) return display;
+
+  // Some macOS versions only accept 60 Hz.
+  settings.modes = @[ [[NSClassFromString(@"CGVirtualDisplayMode") alloc] initWithWidth:width height:height refreshRate:60] ];
   return [display applySettings:settings] ? display : nil;
 }
 

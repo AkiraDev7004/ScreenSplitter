@@ -4,9 +4,19 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] – unreleased
+## [1.1.0] – 2026-12-24
+
+### Added
+- **macOS version (experimental, has not run on a real Mac yet)**: virtual displays instead of a
+  driver, ScreenCaptureKit, pause and resume when the screen is locked, asleep or disconnected,
+  emergency shortcut ⌃⌥⇧F12, self test. Build with `macos/build.sh`, see `docs/MACOS.md`.
+- **Linux version for X11**: the X server splits the output itself (RandR 1.5), nothing is captured
+  or copied. Works with Openbox, i3 and Metacity; KDE, XFCE, Cinnamon, GNOME and Wayland are
+  detected and refused with an explanation, see `docs/LINUX.md`.
+- New editor for macOS and Linux (Avalonia) with the same layout files as on Windows.
 
 ### Fixed
+- Editor: drawing a new monitor directly next to the selected one resized the selected one.
 - Windows: stutter and laggy mouse pointer while a layout is active. The frame pacing introduced
   in the last 1.0.0 build waited for the swap chain a second time without having presented, which
   blocked the output for up to ~50 ms after every quiet moment. Measured with a hidden-window
