@@ -126,7 +126,10 @@ private final class CoverWindow: NSWindow {
 
         for _ in 0..<4 {
             for (id, rect) in zip(ids, arrangement.virtual) where IntRect(CGDisplayBounds(id)).width != rect.width {
-                Displays.ensureMode(id, width: rect.width, height: rect.height, scale: physical.scale)
+                Displays.ensureMode(id, width: rect.width, height: rect.height, scale: physical.scale, refreshHz: physical.refreshHz)
+            }
+            for display in [physical] + others where !Displays.hasSize(display) || !Displays.hasRefreshRate(display) {
+                Displays.ensureMode(display.id, width: display.bounds.width, height: display.bounds.height, scale: display.scale, refreshHz: display.refreshHz)
             }
             let positions = Array(zip(ids, arrangement.virtual)) + [(physical.id, arrangement.physical)] + Array(zip(others.map(\.id), arrangement.others))
             _ = Displays.apply(positions.map { (id: $0.0, rect: $0.1) })
@@ -135,14 +138,14 @@ private final class CoverWindow: NSWindow {
         // macOS closes gaps between monitors that do not touch. The picture does
         // not depend on the positions, so that is fine.
         if isArranged(exactly: false) { return }
-        let actual = ids.map { "\(CGDisplayBounds($0))" }.joined(separator: " ")
+        let actual = (ids + [physical.id]).map { "\(CGDisplayBounds($0))" }.joined(separator: " ")
         fail(.failed, "macOS hat die Anordnung nicht übernommen (\(actual)).")
     }
 
     private var mainDisplay: CGDirectDisplayID { ids[plan.monitors.firstIndex { $0.isPrimary } ?? 0] }
 
     private func isArranged(exactly: Bool) -> Bool {
-        guard CGDisplayIsMain(mainDisplay) != 0 else { return false }
+        guard CGDisplayIsMain(mainDisplay) != 0, Displays.hasSize(physical) else { return false }
         let parked = IntRect(CGDisplayBounds(physical.id))
         for (id, wanted) in zip(ids, arrangement.virtual) {
             let actual = IntRect(CGDisplayBounds(id))
@@ -337,7 +340,7 @@ private final class CoverWindow: NSWindow {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
             checkPending = false
             guard CGDisplayIsOnline(physical.id) != 0, let screen = screen(physical.id) else { fail(.displayGone, "Der Bildschirm wurde getrennt oder ausgeschaltet.") }
-            guard CGDisplayCopyDisplayMode(physical.id)?.pixelWidth == physical.width, ids.allSatisfy({ CGDisplayIsActive($0) != 0 }) else {
+            guard Displays.hasSize(physical), ids.allSatisfy({ CGDisplayIsActive($0) != 0 }) else {
                 fail(.capture, "Die Bildschirmeinstellungen wurden geändert.")
             }
             cover?.setFrame(screen.frame, display: true)

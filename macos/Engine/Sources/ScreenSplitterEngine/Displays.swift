@@ -52,7 +52,7 @@ enum Displays {
                 x: Int(bounds.minX), y: Int(bounds.minY),
                 width: mode.pixelWidth, height: mode.pixelHeight,
                 scale: max(1, Int((Double(mode.pixelWidth) / Double(max(1, mode.width))).rounded())),
-                refreshHz: mode.refreshRate > 0 ? Int(mode.refreshRate.rounded()) : 60,
+                refreshHz: refreshRate(mode),
                 primary: CGDisplayIsMain(id) != 0,
                 millimetersPerPixel: millimeters > 0 ? Double(millimeters) / Double(mode.pixelWidth) : 25.4 / 109)
         }
@@ -72,10 +72,25 @@ enum Displays {
     }
 
     /// Selects the mode with the given size in points if macOS picked another one.
-    static func ensureMode(_ id: CGDirectDisplayID, width: Int, height: Int, scale: Int) {
+    static func ensureMode(_ id: CGDirectDisplayID, width: Int, height: Int, scale: Int, refreshHz: Int) {
         let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
-        guard let modes = CGDisplayCopyAllDisplayModes(id, options) as? [CGDisplayMode],
-              let mode = modes.first(where: { $0.width == width && $0.height == height && $0.pixelWidth == width * scale }) else { return }
+        guard let modes = CGDisplayCopyAllDisplayModes(id, options) as? [CGDisplayMode] else { return }
+        let sameSize = modes.filter { $0.width == width && $0.height == height && $0.pixelWidth == width * scale }
+        guard let mode = sameSize.first(where: { refreshRate($0) == refreshHz }) ?? sameSize.first else { return }
         CGDisplaySetDisplayMode(id, mode, nil)
     }
+
+    /// False if macOS changed the resolution of a physical display since `display` was read.
+    /// It may do that when displays are added, because it keeps settings per set of displays.
+    static func hasSize(_ display: DisplayInfo) -> Bool {
+        guard let mode = CGDisplayCopyDisplayMode(display.id) else { return false }
+        return mode.pixelWidth == display.width && mode.pixelHeight == display.height && mode.width == display.bounds.width
+    }
+
+    static func hasRefreshRate(_ display: DisplayInfo) -> Bool {
+        guard let mode = CGDisplayCopyDisplayMode(display.id) else { return false }
+        return refreshRate(mode) == display.refreshHz
+    }
+
+    static func refreshRate(_ mode: CGDisplayMode) -> Int { mode.refreshRate > 0 ? Int(mode.refreshRate.rounded()) : 60 }
 }

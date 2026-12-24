@@ -51,6 +51,10 @@ check "the Dock is on the main virtual display ($(dock))" "[ \$(dock) -gt 0 ] ||
 
 # The physical display is the one the engine still lists.
 "$E" list > "$W/during.json"; cat "$W/during.json"; echo
+check "the physical display keeps its resolution" "python3 -c \"
+import json
+a, b = ({d['uuid']: [d[k] for k in ('width', 'height', 'scale', 'refreshHz')] for d in json.load(open(f))} for f in ('$W/before.json', '$W/during.json'))
+print(a, b); assert a == b\""
 screens
 for i in 1 2 3 4; do screencapture -x -D "$i" "$OUT-2-display$i.png"; done
 # The picture on the physical display must consist of the three virtual ones.
