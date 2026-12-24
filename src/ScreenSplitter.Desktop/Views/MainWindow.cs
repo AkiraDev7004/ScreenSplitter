@@ -14,6 +14,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using ScreenSplitter.Core;
 using ScreenSplitter.Core.Layouts;
+using ScreenSplitter.Core.Updates;
 using ScreenSplitter.Desktop.Platform;
 
 namespace ScreenSplitter.Desktop.Views;
@@ -32,6 +33,11 @@ public sealed class MainWindow : Window
     private readonly TextBox _x = Box(), _y = Box(), _w = Box(), _h = Box();
     private readonly StackPanel _properties = new() { Spacing = 6 };
     private readonly CheckBox _autostart = new() { Content = "Beim Anmelden automatisch aktivieren" };
+    private readonly CheckBox _updateCheck = new() { Content = UpdateTexts.Setting, IsChecked = true };
+    private readonly TextBlock _updateText = new() { Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _updateButton = new() { Content = "Jetzt suchen" };
+    private Updater? _updater;
+    private Action? _quit;
     private readonly TextBlock _title = new() { Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 2, 0, 0) };
     private readonly TextBlock _status = new() { Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _state = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -170,6 +176,9 @@ public sealed class MainWindow : Window
         side.Children.Add(_grid);
         side.Children.Add(Header("EINSTELLUNGEN"));
         side.Children.Add(_autostart);
+        side.Children.Add(_updateCheck);
+        side.Children.Add(_updateText);
+        side.Children.Add(_updateButton);
         side.Children.Add(Header("BEDIENUNG"));
         side.Children.Add(new TextBlock
         {
@@ -271,6 +280,57 @@ public sealed class MainWindow : Window
         else if (issue != null) { SetStatus(issue.Message); if (issue.Severity == IssueSeverity.Error) _status.Foreground = Warn; }
         else SetStatus($"{monitors.Count} Monitor(e) – bereit zum Übernehmen.");
         Canvas.InvalidateVisual();
+    }
+
+    // ------------------------------------------------------------------ updates
+    public void AttachUpdates(Updater updater, Action quit)
+    {
+        _updater = updater;
+        _quit = quit;
+        _updateCheck.IsChecked = updater.Enabled;
+        ToolTip.SetTip(_updateCheck, UpdateTexts.SettingHint);
+        _updateCheck.IsCheckedChanged += (_, _) =>
+        {
+            updater.Enabled = _updateCheck.IsChecked == true;
+            var settings = LayoutStore.LoadSettings();
+            settings.CheckForUpdates = updater.Enabled;
+            try { LayoutStore.SaveSettings(settings); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus("Einstellung konnte nicht gespeichert werden: " + ex.Message, true); }
+        };
+        _updateButton.Click += async (_, _) => await ActOnUpdateAsync();
+        updater.Changed += () => Dispatcher.UIThread.Post(ShowUpdateState);
+        ShowUpdateState();
+    }
+
+    private void ShowUpdateState()
+    {
+        if (_updater == null) return;
+        _updateText.Text = UpdateTexts.Status(_updater);
+        _updateButton.Content = UpdateTexts.Button(_updater);
+        _updateButton.IsEnabled = _updater.State is not (UpdateState.Checking or UpdateState.Downloading);
+        if (UpdateTexts.HasUpdate(_updater)) SetStatus($"ScreenSplitter {_updater.NewVersion} ist da. Links unter „Einstellungen“ kannst du aktualisieren.");
+    }
+
+    /// <summary>Searches, installs or opens the download page, whatever fits the current state.</summary>
+    public async Task ActOnUpdateAsync()
+    {
+        if (_updater == null) return;
+        try
+        {
+            if (_updater.State == UpdateState.Available) { UpdateInstaller.OpenReleasePage(); return; }
+            if (_updater.State != UpdateState.Ready) { await _updater.CheckNowAsync(); return; }
+
+            using var package = _updater.OpenVerified();
+            if (package == null) { SetStatus("Die Update-Datei ist beschädigt und wird neu geladen.", true); _ = _updater.CheckNowAsync(); return; }
+            SetStatus("Update wird installiert, ScreenSplitter startet gleich neu …");
+            await Task.Run(() => UpdateInstaller.StartInstallation(package, _updater.Folder).Dispose());
+            _quit?.Invoke();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Log.Error("Update failed", ex);
+            SetStatus("Das Update konnte nicht installiert werden: " + ex.Message, true);
+        }
     }
 
     private void SetStatus(string text) => SetStatus(text, false);

@@ -9,6 +9,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using ScreenSplitter.Core.Layouts;
+using ScreenSplitter.Core.Updates;
 using ScreenSplitter.Desktop.Platform;
 using ScreenSplitter.Desktop.Views;
 
@@ -18,7 +19,8 @@ public sealed class App : Application
 {
     private ISplitBackend? _backend;
     private MainWindow? _window;
-    private NativeMenuItem? _toggle;
+    private NativeMenuItem? _toggle, _updateItem;
+    private Updater? _updater;
 
     public override void Initialize()
     {
@@ -44,9 +46,16 @@ public sealed class App : Application
                 _window.Hide();
             };
             _window.Closed += (_, _) => desktop.Shutdown();
-            desktop.Exit += (_, _) => _backend.Dispose();
+            desktop.Exit += (_, _) => { _updater?.Dispose(); _backend.Dispose(); };
 
             if (_backend.RequiresRunningApp) CreateTray(desktop);
+
+            // Looks for updates now and every 30 minutes while the program runs.
+            _updater = new Updater { CanInstall = UpdateInstaller.CanInstall };
+            _updater.Enabled = LayoutStore.LoadSettings().CheckForUpdates;
+            _window.AttachUpdates(_updater, quit: () => desktop.Shutdown());
+            _updater.Changed += () => Dispatcher.UIThread.Post(UpdateTray);
+            _updater.Start();
             if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
                 activatable.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) ShowWindow(); };
 
@@ -71,6 +80,8 @@ public sealed class App : Application
         open.Click += (_, _) => ShowWindow();
         _toggle = new NativeMenuItem("Layout aktivieren");
         _toggle.Click += async (_, _) => { if (_window != null) await _window.ToggleAsync(); };
+        _updateItem = new NativeMenuItem("Update herunterladen …") { IsVisible = false };
+        _updateItem.Click += async (_, _) => { if (_window != null) await _window.ActOnUpdateAsync(); };
         var quit = new NativeMenuItem("ScreenSplitter beenden");
         quit.Click += (_, _) => desktop.Shutdown();
 
@@ -78,7 +89,7 @@ public sealed class App : Application
         {
             Icon = new WindowIcon(MainWindow.OpenLogo()),
             ToolTipText = "ScreenSplitter",
-            Menu = new NativeMenu { open, _toggle, new NativeMenuItemSeparator(), quit },
+            Menu = new NativeMenu { open, _toggle, new NativeMenuItemSeparator(), _updateItem, quit },
         };
         TrayIcon.SetIcons(this, new TrayIcons { icon });
     }
@@ -86,5 +97,8 @@ public sealed class App : Application
     private void UpdateTray()
     {
         if (_toggle != null && _backend != null) _toggle.Header = _backend.IsActive ? "Layout deaktivieren" : "Layout aktivieren";
+        if (_updateItem == null || _updater == null) return;
+        _updateItem.IsVisible = UpdateTexts.HasUpdate(_updater);
+        _updateItem.Header = $"Update auf {_updater.NewVersion} {(_updater.State == UpdateState.Ready ? "installieren" : "herunterladen")} …";
     }
 }

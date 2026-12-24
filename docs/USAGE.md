@@ -21,7 +21,7 @@
 
 ## 1. Installation
 
-1. `ScreenSplitter-Setup-1.1.0.exe` ausführen und die UAC-Abfrage bestätigen.
+1. `ScreenSplitter-Setup-1.2.0.exe` ausführen und die UAC-Abfrage bestätigen.
 2. Option **„Mit Windows starten“** angehakt lassen, wenn das Layout nach jedem PC-Start automatisch aktiv sein soll.
 3. Das Setup installiert:
    - das Programm nach `C:\Program Files\ScreenSplitter`,
@@ -135,6 +135,20 @@ Das Schließen des Fensters (X) minimiert ScreenSplitter in den Infobereich.
   d. h. Anmeldebildschirm, Sperrbildschirm und UAC-Abfragen erscheinen bereits auf den virtuellen Monitoren.
 - Nach der Anmeldung startet das **Tray-Icon**.
 - Wurde das Layout vor dem Herunterfahren deaktiviert, bleibt es auch nach dem Neustart aus.
+
+### Updates
+
+ScreenSplitter sucht beim Start und danach alle 30 Minuten nach einer neuen Version und lädt sie im Hintergrund.
+Ist sie bereit, erscheint eine Meldung. Ein Klick darauf (oder auf **Update auf … installieren** im Tray-Menü bzw.
+**Jetzt installieren** im Editor) startet die Installation:
+
+- Von allein wird nie installiert, denn die geteilten Monitore gehen dabei für etwa eine halbe Minute aus.
+- Windows fragt einmal nach Administratorrechten.
+- Danach kommen Tray-Icon und Layout von selbst zurück.
+
+Jedes Update ist signiert. Eine veränderte oder unvollständige Datei wird nicht installiert. Abschalten:
+**Einstellungen › Automatisch nach Updates suchen**. Übertragen wird dabei nichts außer der Anfrage an GitHub.
+Die portable Version meldet neue Versionen nur und öffnet die Download-Seite.
 
 ## 8. Sicherheitsnetze und Notfall
 

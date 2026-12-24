@@ -45,14 +45,14 @@ internal sealed class ServiceHost : IDisposable
 
     public LayoutController? Controller => _controller;
 
-    public void Start()
+    public void Start(bool afterSetup = false)
     {
         ServicePaths.EnsureDirectories();
         _controller = new LayoutController();
         _ = new PipeServer(_controller, _cts.Token).RunAsync();
         _ = Task.Run(async () =>
         {
-            try { await _controller.AutostartAsync(_cts.Token); }
+            try { await _controller.AutostartAsync(afterSetup, _cts.Token); }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Log.Error("Autostart failed", ex); }
         });
@@ -86,7 +86,8 @@ internal sealed class ScreenSplitterService : ServiceBase
         AutoLog = true;
     }
 
-    protected override void OnStart(string[] args) => _host.Start();
+    /// <summary>The setup starts the service with "/restore" (sc start ScreenSplitter /restore).</summary>
+    protected override void OnStart(string[] args) => _host.Start(args.Contains("/restore", StringComparer.OrdinalIgnoreCase));
 
     protected override void OnStop() => _host.Stop();
 

@@ -26,7 +26,7 @@ bash macos/build.sh
 open artifacts/release
 ```
 
-Das Ergebnis ist `ScreenSplitter-1.1.0-macos-arm64.dmg`. Öffnen und ScreenSplitter in den Ordner *Programme* ziehen.
+Das Ergebnis ist `ScreenSplitter-1.2.0-macos-arm64.dmg`. Öffnen und ScreenSplitter in den Ordner *Programme* ziehen.
 
 ### Selbsttest
 
@@ -46,6 +46,10 @@ Bildschirmaufnahme (für das Terminal) wird nur der erste Teil geprüft.
 3. Das Programm bleibt in der Menüleiste. Fenster schließen ist in Ordnung, **Beenden** schaltet das Layout aus.
 
 Die virtuellen Monitore stehen in *Systemeinstellungen › Displays* als „ScreenSplit 1“, „ScreenSplit 2“ …
+
+**Updates:** ScreenSplitter sucht beim Start und alle 30 Minuten nach einer neuen Version und bietet dann die Download-Seite
+an. Von selbst installieren kann es sich auf dem Mac nicht: Ohne Apple-Entwicklerkonto gilt jede neue Version als anderes
+Programm und braucht die Freigabe Bildschirmaufnahme neu.
 
 ## Sicherheitsnetze
 

@@ -36,9 +36,13 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File build/Build-All.ps1 -OutputDir "$(cygpath -w "$PWD/artifacts/release")" -BuildNumber ${{ github.run_number }} 2>&1 | tee -a windows.txt
       - uses: actions/upload-artifact@v4
         with: { name: ScreenSplitter-windows-test, path: artifacts/release/* }
+      - name: Install and update
+        run: |
+          setup="$(cygpath -w "$(ls "$PWD"/artifacts/release/ScreenSplitter-Setup-*.exe)")"
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer/Test-Update.ps1 -Setup "$setup" -Screenshot "$(cygpath -w "$PWD/windows-editor.png")" 2>&1 | tee -a windows.txt
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: log-windows, path: windows.txt }
+        with: { name: log-windows, path: "windows*" }
 
   macos:
     strategy:
@@ -105,6 +109,8 @@ jobs:
           echo 'font pango:monospace 8' > "$RUNNER_TEMP/i3.cfg"
           sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" openbox 2>&1 | tee -a linux.txt
           sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" i3 -c "$RUNNER_TEMP/i3.cfg" 2>&1 | tee -a linux.txt
+      - name: Install and update
+        run: sh linux/test-update.sh artifacts/release/ScreenSplitter-*-linux-x64.tar.gz 2>&1 | tee -a linux.txt
       - uses: actions/upload-artifact@v4
         with: { name: ScreenSplitter-linux, path: artifacts/release/* }
       - uses: actions/upload-artifact@v4

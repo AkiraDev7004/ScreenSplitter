@@ -4,10 +4,26 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] – 2026-12-24
+## [1.2.0] – 2026-12-24
 
 ### Added
-- **macOS version (experimental, has not run on a real Mac yet)**: virtual displays instead of a
+- **Automatic updates**: the program looks for a new version at start and every 30 minutes,
+  downloads it in the background and reports when it is ready. One click installs it; the active
+  layout comes back by itself. Can be switched off in the settings.
+  - Updates are signed. A download that was changed, truncated or replaced is never installed.
+  - Linux: works for copies installed with `install.sh`. macOS: opens the download page.
+- macOS: tested on real Macs (macOS 26 on an Apple chip, macOS 15 on Intel) with every change:
+  virtual displays are created, arranged, captured and removed again, also after a crash.
+
+### Fixed
+- Setup: waits until the old service has really ended, reports a service or driver that does not
+  start instead of hiding it, and an active layout returns after an update in any case.
+- macOS: the engine could not be compiled with Xcode 16.
+
+## [1.1.0] – 2026-12-24 (not published)
+
+### Added
+- **macOS version (experimental)**: virtual displays instead of a
   driver, ScreenCaptureKit, pause and resume when the screen is locked, asleep or disconnected,
   emergency shortcut ⌃⌥⇧F12, self test. Build with `macos/build.sh`, see `docs/MACOS.md`.
 - **Linux version for X11**: the X server splits the output itself (RandR 1.5), nothing is captured

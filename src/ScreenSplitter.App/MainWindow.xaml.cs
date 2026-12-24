@@ -16,6 +16,7 @@ using ScreenSplitter.Core;
 using ScreenSplitter.Core.Displays;
 using ScreenSplitter.Core.Ipc;
 using ScreenSplitter.Core.Layouts;
+using ScreenSplitter.Core.Updates;
 
 namespace ScreenSplitter.App;
 
@@ -462,6 +463,41 @@ public partial class MainWindow : Window
         bool ok = await ((App)Application.Current).UpdateSettingsAsync(s => s.StartWithWindows = value);
         SetStatus(ok
             ? (value ? "Autostart aktiviert: das letzte Layout wird beim PC-Start automatisch geladen." : "Autostart deaktiviert.")
+            : "Einstellung konnte nicht gespeichert werden (Dienst nicht erreichbar).", !ok);
+    }
+
+    // ====================================================================== updates
+    private UpdateController? _updates;
+
+    public void AttachUpdates(UpdateController updates)
+    {
+        _updates = updates;
+        UpdateCheck.IsChecked = updates.Updater.Enabled;
+        UpdateCheck.ToolTip = UpdateTexts.SettingHint;
+        updates.Updater.Changed += () => Dispatcher.BeginInvoke(ShowUpdateState);
+        ShowUpdateState();
+    }
+
+    private void ShowUpdateState()
+    {
+        if (_updates == null) return;
+        UpdateText.Text = UpdateTexts.Status(_updates.Updater);
+        UpdateButton.Content = UpdateTexts.Button(_updates.Updater);
+        UpdateButton.IsEnabled = _updates.Updater.State is not (UpdateState.Checking or UpdateState.Downloading);
+    }
+
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updates != null) await _updates.ActAsync(this);
+    }
+
+    private async void UpdateCheck_Click(object sender, RoutedEventArgs e)
+    {
+        bool value = UpdateCheck.IsChecked == true;
+        if (_updates != null) _updates.Updater.Enabled = value;
+        bool ok = await ((App)Application.Current).UpdateSettingsAsync(s => s.CheckForUpdates = value);
+        SetStatus(ok
+            ? (value ? "Updates werden beim Start und alle 30 Minuten gesucht." : "Automatische Update-Suche ausgeschaltet.")
             : "Einstellung konnte nicht gespeichert werden (Dienst nicht erreichbar).", !ok);
     }
 

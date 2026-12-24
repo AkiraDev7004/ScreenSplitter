@@ -40,8 +40,8 @@ Das Paket passend zu deinem System entpacken und installieren. Root-Rechte sind 
 | `linux-musl-x64` | Alpine und andere Distributionen mit musl |
 
 ```sh
-tar xzf ScreenSplitter-1.1.0-linux-x64.tar.gz
-cd ScreenSplitter-1.1.0-linux-x64
+tar xzf ScreenSplitter-1.2.0-linux-x64.tar.gz
+cd ScreenSplitter-1.2.0-linux-x64
 ./install.sh
 ```
 
@@ -66,6 +66,9 @@ screensplitter            # Editor
 screensplitter --off      # Aufteilung sofort entfernen
 screensplitter --restore  # letztes Layout wieder aktivieren
 ```
+
+**Updates:** Solange der Editor offen ist, sucht ScreenSplitter beim Start und alle 30 Minuten nach einer neuen Version.
+Mit `./install.sh` installierte Programme aktualisieren sich auf Klick selbst, die Aufteilung bleibt dabei bestehen.
 
 Ganz ohne ScreenSplitter lässt sich die Aufteilung mit `xrandr --listmonitors` ansehen und mit
 `xrandr --delmonitor ScreenSplit-1` (`-2`, `-3` …) entfernen.

@@ -3,7 +3,7 @@
 ;  Copyright (c) 2026 ScreenSplitter contributors. MIT License.
 ;
 ;  Built by build\Build-All.ps1:
-;    ISCC.exe /DStagingDir=<staging> /DOutputDir=<output> /DAppVersion=1.1.0 installer\ScreenSplitter.iss
+;    ISCC.exe /DStagingDir=<staging> /DOutputDir=<output> /DAppVersion=1.2.0 installer\ScreenSplitter.iss
 ;
 ;  Installs:
 ;    * application, Windows service "ScreenSplitter" (auto start, restart on failure)
@@ -13,7 +13,7 @@
 ; ============================================================================
 
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.2.0"
 #endif
 #ifndef StagingDir
   #define StagingDir "..\artifacts\staging"
@@ -82,6 +82,10 @@ de.RebootNeeded=Für die Treiberinstallation ist ein Neustart erforderlich.
 en.RebootNeeded=A reboot is required to complete the driver installation.
 de.RemoveData=Sollen auch die gespeicherten Layouts und Einstellungen gelöscht werden?
 en.RemoveData=Do you also want to delete the saved layouts and settings?
+de.DriverFailedUpdate=Das Update wurde installiert, aber Windows hat den neuen Anzeigetreiber nicht angenommen (Code %1). Bitte starte den PC neu. Hilft das nicht, führe das Setup noch einmal von Hand aus.
+en.DriverFailedUpdate=The update was installed, but Windows did not accept the new display driver (code %1). Please restart the PC. If that does not help, run the setup again manually.
+de.ServiceFailed=Der ScreenSplitter-Dienst konnte nicht gestartet werden (Code %1). Bitte starte den PC neu.
+en.ServiceFailed=The ScreenSplitter service could not be started (code %1). Please restart the PC.
 de.LaunchApp=ScreenSplitter starten
 en.LaunchApp=Launch ScreenSplitter
 
@@ -104,7 +108,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
   ValueData: """{app}\ScreenSplitter.exe"" --tray"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\ScreenSplitter.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\ScreenSplitter.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: not IsUpdate
+; Update started by the program itself (/UPDATE=1): bring the tray icon back
+Filename: "{app}\ScreenSplitter.exe"; Parameters: "--tray --updated"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM ScreenSplitter.exe"; Flags: runhidden; RunOnceId: "KillApp"
@@ -129,12 +135,42 @@ begin
   Result := Code;
 end;
 
+// True when started by the updater of the program (src\ScreenSplitter.App\Services\UpdateController.cs).
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+function ServiceExists(): Boolean;
+begin
+  Result := Exec2(ExpandConstant('{sys}\sc.exe'), 'query {#ServiceName}') = 0;
+end;
+
+// Stops the service and waits until it has really ended (it removes the virtual
+// monitors first). Its files cannot be replaced before that.
+procedure StopService();
+var
+  I: Integer;
+  Sys: String;
+begin
+  if not ServiceExists() then exit;
+  Sys := ExpandConstant('{sys}');
+  Exec2(Sys + '\sc.exe', 'stop {#ServiceName}');
+  for I := 1 to 60 do
+  begin
+    if Exec2(Sys + '\cmd.exe', '/C ""' + Sys + '\sc.exe" query {#ServiceName} | "' + Sys + '\find.exe" "STOPPED""') = 0 then exit;
+    Sleep(500);
+  end;
+  Log('The service did not stop in time');
+  Exec2(Sys + '\taskkill.exe', '/F /IM ScreenSplitter.Service.exe');
+  Sleep(1000);
+end;
+
 // Stop a running instance before files are replaced (upgrade).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Exec2(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ScreenSplitter.exe');
-  Exec2(ExpandConstant('{sys}\sc.exe'), 'stop {#ServiceName}');
-  Sleep(3000);
+  StopService();
   Exec2(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ScreenSplitterCompositor.exe');
   Result := '';
 end;
@@ -188,9 +224,13 @@ begin
 
   Code := Exec2(ExpandConstant('{app}\sstool.exe'), 'install "' + ExpandConstant('{app}\Driver\ScreenSplitterIdd.inf') + '"');
   if Code = 3 then
-    NeedsReboot := True
+  begin
+    NeedsReboot := True;
+    if IsUpdate() then SuppressibleMsgBox(CustomMessage('RebootNeeded'), mbInformation, MB_OK, IDOK);
+  end
   else if Code <> 0 then
   begin
+    if IsUpdate() then SuppressibleMsgBox(FmtMessage(CustomMessage('DriverFailedUpdate'), [IntToStr(Code)]), mbError, MB_OK, IDOK);
     if WizardSilent() then exit;
     if MsgBox(FmtMessage(CustomMessage('DriverFailed'), [IntToStr(Code)]), mbError, MB_YESNO) = IDYES then
     begin
@@ -207,17 +247,28 @@ end;
 
 procedure InstallService();
 var
-  Exe: String;
+  Exe, Sc: String;
+  Code, I: Integer;
 begin
   WizardForm.StatusLabel.Caption := CustomMessage('InstallingService');
   Exe := ExpandConstant('{app}\ScreenSplitter.Service.exe');
-  // Recreate to update the binary path on upgrades.
-  Exec2(ExpandConstant('{sys}\sc.exe'), 'delete {#ServiceName}');
-  Sleep(1000);
-  Exec2(ExpandConstant('{sys}\sc.exe'), 'create {#ServiceName} binPath= "\"' + Exe + '\"" start= auto DisplayName= "ScreenSplitter"');
+  Sc := ExpandConstant('{sys}\sc.exe');
+  // Change an existing service instead of deleting it: Windows only deletes it once
+  // nobody uses it any more, and creating it again fails until then.
+  if ServiceExists() then
+    Exec2(Sc, 'config {#ServiceName} binPath= "\"' + Exe + '\"" start= auto DisplayName= "ScreenSplitter"')
+  else
+    Exec2(Sc, 'create {#ServiceName} binPath= "\"' + Exe + '\"" start= auto DisplayName= "ScreenSplitter"');
   Exec2(ExpandConstant('{sys}\sc.exe'), 'description {#ServiceName} "Virtuelle Monitore auf einem physischen Bildschirm (ScreenSplitter)"');
   Exec2(ExpandConstant('{sys}\sc.exe'), 'failure {#ServiceName} reset= 86400 actions= restart/5000/restart/10000/restart/30000');
-  Exec2(ExpandConstant('{sys}\sc.exe'), 'start {#ServiceName}');
+  // "/restore": a layout that was active before the setup comes back.
+  for I := 1 to 3 do
+  begin
+    Code := Exec2(Sc, 'start {#ServiceName} /restore');
+    if (Code = 0) or (Code = 1056) then exit; // started / already running
+    Sleep(2000);
+  end;
+  SuppressibleMsgBox(FmtMessage(CustomMessage('ServiceFailed'), [IntToStr(Code)]), mbError, MB_OK, IDOK);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

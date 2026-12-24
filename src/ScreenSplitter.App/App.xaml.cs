@@ -9,6 +9,7 @@ using ScreenSplitter.App.Services;
 using ScreenSplitter.Core;
 using ScreenSplitter.Core.Ipc;
 using ScreenSplitter.Core.Layouts;
+using ScreenSplitter.Core.Updates;
 using Forms = System.Windows.Forms;
 
 namespace ScreenSplitter.App;
@@ -27,6 +28,8 @@ public partial class App : Application
     private MainWindow? _window;
     private bool _trayHintShown;
     private readonly ServiceConnection _service = new();
+    private UpdateController? _updates;
+    private bool _balloonIsUpdate;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -62,6 +65,9 @@ public partial class App : Application
         RegisterEmergencyHotkey();
 
         _window = new MainWindow(_service);
+        _updates = new UpdateController(text => { ShowBalloon(text); _balloonIsUpdate = true; });
+        _updates.Updater.Enabled = LayoutStore.LoadSettings().CheckForUpdates;
+        _window.AttachUpdates(_updates);
 
         // Self test: "--render-test <file.png>" renders the editor with a sample
         // layout into a PNG and exits (used for automated UI smoke tests / CI).
@@ -92,10 +98,16 @@ public partial class App : Application
         bool startHidden = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
         if (!startHidden) _window.Show();
         _trayHintShown = startHidden;
+
+        // Looks for updates now and every 30 minutes, also when only the tray icon runs.
+        _updates.Updater.Start();
+        if (e.Args.Any(a => a.Equals("--updated", StringComparison.OrdinalIgnoreCase)))
+            ShowBalloon($"ScreenSplitter wurde auf Version {_updates.Updater.CurrentVersion.ToString(3)} aktualisiert.");
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _updates?.Dispose();
         if (_hotkeyWindow != null)
         {
             NativeMethods.UnregisterHotKey(_hotkeyWindow.Handle, EmergencyHotkeyId);
@@ -126,6 +138,7 @@ public partial class App : Application
     {
         if (_trayHintShown || _tray == null) return;
         _trayHintShown = true;
+        _balloonIsUpdate = false;
         _tray.ShowBalloonTip(4000, "ScreenSplitter läuft weiter",
             "Das Programm ist im Infobereich der Taskleiste. Rechtsklick auf das Symbol für das Menü.", Forms.ToolTipIcon.Info);
     }
@@ -152,6 +165,7 @@ public partial class App : Application
             ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
         _tray.DoubleClick += (_, _) => ShowMainWindow();
+        _tray.BalloonTipClicked += (_, _) => { if (_balloonIsUpdate && _updates != null) _ = _updates.ActAsync(null); };
         _tray.ContextMenuStrip.Opening += async (_, _) => await RebuildTrayMenuAsync();
         _ = RebuildTrayMenuAsync();
     }
@@ -218,11 +232,19 @@ public partial class App : Application
         menu.Items.Add(switchMenu);
 
         menu.Items.Add(new Forms.ToolStripSeparator());
+        if (_updates is { } updates && UpdateTexts.HasUpdate(updates.Updater))
+        {
+            string text = updates.Updater.State == UpdateState.Ready ? "Update auf {0} installieren …" : "Update auf {0} herunterladen …";
+            menu.Items.Add(string.Format(text, updates.Updater.NewVersion), null, (_, _) => Dispatcher.BeginInvoke(() => updates.ActAsync(null)));
+        }
         menu.Items.Add("Beenden", null, (_, _) => Dispatcher.BeginInvoke(ExitApplication));
     }
 
-    private void ShowBalloon(string text, Forms.ToolTipIcon icon = Forms.ToolTipIcon.Info) =>
+    private void ShowBalloon(string text, Forms.ToolTipIcon icon = Forms.ToolTipIcon.Info)
+    {
+        _balloonIsUpdate = false;
         _tray?.ShowBalloonTip(4000, "ScreenSplitter", text, icon);
+    }
 
     // ================================================================== hotkey
     private void RegisterEmergencyHotkey()

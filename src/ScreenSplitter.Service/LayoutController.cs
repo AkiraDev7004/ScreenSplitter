@@ -196,14 +196,18 @@ internal sealed class LayoutController : IDisposable
     {
         Settings.StartWithWindows = settings.StartWithWindows;
         Settings.GridSize = Math.Clamp(settings.GridSize, 0, 1000);
+        Settings.CheckForUpdates = settings.CheckForUpdates;
         SaveSettings();
         return BuildStatus();
     }
 
-    /// <summary>Called at service start: restore the last layout if configured.</summary>
-    public async Task AutostartAsync(CancellationToken ct)
+    /// <summary>
+    /// Called at service start: restore the last layout if configured. After an update
+    /// (<paramref name="afterSetup"/>) a layout that was active always comes back.
+    /// </summary>
+    public async Task AutostartAsync(bool afterSetup, CancellationToken ct)
     {
-        if (!Settings.StartWithWindows || !Settings.LayoutActive || !File.Exists(ServicePaths.ActiveLayoutFile))
+        if (!(Settings.StartWithWindows || afterSetup) || !Settings.LayoutActive || !File.Exists(ServicePaths.ActiveLayoutFile))
         {
             Log.Info("Autostart: nothing to do");
             return;

@@ -21,6 +21,9 @@ public sealed class AppSettings
 
     /// <summary>Editor grid size in physical pixels (0 = off).</summary>
     public int GridSize { get; set; } = 40;
+
+    /// <summary>Look for updates at start and every 30 minutes.</summary>
+    public bool CheckForUpdates { get; set; } = true;
 }
 
 /// <summary>
