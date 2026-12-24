@@ -1,0 +1,19 @@
+name: Publish log
+description: Puts the output of this job on its own branch "ci-logs-<name>", readable without signing in.
+inputs:
+  name: { required: true, description: Name of the job }
+  files: { required: true, description: Files to publish (shell pattern) }
+  status: { required: true, description: Result of the job }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        dir="$(mktemp -d)"
+        cp -R ${{ inputs.files }} "$dir/" || true
+        cd "$dir"
+        echo "commit ${{ github.sha }}, run ${{ github.run_number }}, ${{ inputs.name }}: ${{ inputs.status }}" > result.txt
+        git init -q -b "ci-logs-${{ inputs.name }}"
+        git add .
+        git -c user.name="github-actions" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Log of run ${{ github.run_number }}"
+        git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "ci-logs-${{ inputs.name }}"

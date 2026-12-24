@@ -19,13 +19,21 @@ function Assert-That([string]$What, [bool]$Ok) {
     if ($Ok) { Write-Host "ok   $What" } else { Write-Host "FAIL $What"; $script:failed = $true }
 }
 function Show-Log([string]$File) {
-    Get-Content $File | Select-String 'Exec |Error|error|Exception|not ' | ForEach-Object { '     ' + $_.Line.Substring(0, [Math]::Min(230, $_.Line.Length)) }
+    Get-Content $File | Select-String 'Exec |Message box|Error|error|Exception|not ' | ForEach-Object { '     ' + $_.Line.Substring(0, [Math]::Min(230, $_.Line.Length)) }
+}
+
+# Not "Start-Process -Wait": that also waits for the program the setup starts at the end.
+function Invoke-Setup([string]$Arguments, [string]$LogFile) {
+    $p = Start-Process $Setup "$Arguments /SUPPRESSMSGBOXES /LOG=`"$LogFile`"" -PassThru
+    $null = $p.Handle # otherwise ExitCode stays empty
+    $ended = $p.WaitForExit(240000)
+    Show-Log $LogFile
+    Assert-That 'setup ended in time' $ended
+    if ($ended) { Assert-That "setup ended with code $($p.ExitCode)" ($p.ExitCode -eq 0) } else { $p.Kill() }
 }
 
 Write-Host '== fresh installation'
-$p = Start-Process $Setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log\install.log`"" -PassThru -Wait
-Show-Log "$log\install.log"
-Assert-That "setup ended with code $($p.ExitCode)" ($p.ExitCode -eq 0)
+Invoke-Setup '/VERYSILENT /NORESTART' "$log\install.log"
 Assert-That 'service is running' ((Get-Service ScreenSplitter -ErrorAction SilentlyContinue).Status -eq 'Running')
 
 if ($Screenshot) {
@@ -53,11 +61,9 @@ $source = Get-Content (Join-Path $PSScriptRoot '..\src\ScreenSplitter.App\Servic
 $arguments = [regex]::Match($source, 'SetupArguments = "([^"]+)"').Groups[1].Value
 Assert-That "updater arguments: $arguments" ($arguments -match '/NORESTART')
 $hold = [IO.File]::Open($Setup, 'Open', 'Read', 'Read')
-$p = Start-Process $Setup "$arguments /SUPPRESSMSGBOXES /LOG=`"$log\update.log`"" -PassThru -Wait
+Invoke-Setup $arguments "$log\update.log"
 $hold.Dispose()
 Start-Sleep 5
-Show-Log "$log\update.log"
-Assert-That "update ended with code $($p.ExitCode)" ($p.ExitCode -eq 0)
 Assert-That 'old program was ended' $old.HasExited
 Assert-That 'new program is running' ($null -ne (Get-Process ScreenSplitter -ErrorAction SilentlyContinue))
 Assert-That 'service is running' ((Get-Service ScreenSplitter).Status -eq 'Running')

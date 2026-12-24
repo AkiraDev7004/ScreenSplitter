@@ -7,8 +7,8 @@
     2. Writes update.json, which installed copies look for every 30 minutes, and signs
        it with the key of the driver certificate. Without that key installed copies do
        not accept an update, so keep a backup of it (docs/RELEASE.md).
-    3. Pushes everything to the temporary branch "release-upload". The workflow
-       release.yml adds the macOS disk images, creates the release and removes the branch.
+    3. Pushes the tag and, on the temporary branch "release-upload", all files. The workflow
+       release.yml creates the release, adds the macOS disk images and removes the branch.
 
 .PARAMETER Prepare
     Only create and sign the files, push nothing.
@@ -83,6 +83,7 @@ if ($Prepare) { Write-Host "Prepared: $stage"; return }
 
 # --- upload ---------------------------------------------------------------------
 $url = Invoke-Git -C $root remote get-url origin
+Invoke-Git -C $root push -q origin "${commit}:refs/tags/v$version" # fails if the version was already released from another commit
 New-Item -ItemType Directory -Path (Join-Path $stage '.github\workflows') | Out-Null
 Copy-Item (Join-Path $root '.github\workflows\release.yml') (Join-Path $stage '.github\workflows')
 [IO.File]::WriteAllText((Join-Path $stage '.gitattributes'), "* -text`n", $utf8)

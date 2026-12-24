@@ -1,6 +1,7 @@
 # Publishes the files that build/Publish-Release.ps1 pushed to the branch "release-upload".
 # Windows and Linux files come from the release computer and are covered by the signature
-# in update.json. The disk images for macOS are built here.
+# in update.json. The disk images for macOS are built here and added afterwards, because
+# it can take hours until GitHub has a free Mac.
 name: Release
 
 on:
@@ -10,56 +11,67 @@ on:
 permissions:
   contents: read
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
 defaults:
   run:
     shell: bash
 
 jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: write }
+    outputs:
+      tag: ${{ steps.info.outputs.tag }}
+      commit: ${{ steps.info.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: info
+        run: |
+          echo "tag=v$(jq -r .version release.json)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(jq -r .commit release.json)" >> "$GITHUB_OUTPUT"
+      - name: Create the release
+        env: { TAG: "${{ steps.info.outputs.tag }}" }
+        run: |
+          (cd assets && sha256sum -c SHA256SUMS.txt)
+          # As a draft first: nobody sees a release whose files are still being uploaded.
+          gh release create "$TAG" --draft --verify-tag --title "ScreenSplitter ${TAG#v}" --notes-file notes.md assets/*
+          gh release edit "$TAG" --draft=false --latest
+
   macos:
+    needs: publish
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-26, arch: arm64 }
-          - { os: macos-15-intel, arch: x86_64 }
+        os: [ macos-26, macos-15-intel ]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     continue-on-error: true   # a release without a disk image is better than none
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: release.json, sparse-checkout-cone-mode: false, path: upload }
-      - id: info
-        run: echo "commit=$(python3 -c 'import json; print(json.load(open("upload/release.json"))["commit"])')" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        with: { ref: "${{ steps.info.outputs.commit }}", path: src }
+        with: { ref: "${{ needs.publish.outputs.commit }}" }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
-      - run: bash src/macos/build.sh "$PWD/dmg"
-      - uses: actions/upload-artifact@v4
-        with: { name: "dmg-${{ matrix.arch }}", path: dmg/*.dmg, if-no-files-found: error }
+      - run: bash macos/build.sh "$PWD/dmg"
+      - run: gh release upload "${{ needs.publish.outputs.tag }}" dmg/*.dmg --clobber
 
-  publish:
-    needs: macos
-    if: ${{ !cancelled() }}
+  finish:
+    needs: [ publish, macos ]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions: { contents: write }
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+    env: { TAG: "${{ needs.publish.outputs.tag }}" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: dmg, pattern: dmg-*, merge-multiple: true }
-        continue-on-error: true
-      - name: Create the release
+      - name: Add the disk images to the checksums
         run: |
-          version=$(jq -r .version release.json); commit=$(jq -r .commit release.json)
-          (cd assets && sha256sum -c SHA256SUMS.txt)
-          if ls dmg/*.dmg >/dev/null 2>&1; then
-            mv dmg/*.dmg assets/
-            (cd assets && sha256sum *.dmg >> SHA256SUMS.txt)
-          fi
-          # As a draft first: nobody sees a release whose files are still being uploaded.
-          gh release create "v$version" --draft --target "$commit" --title "ScreenSplitter $version" --notes-file notes.md assets/*
-          gh release edit "v$version" --draft=false --latest
+          gh release download "$TAG" --dir files --pattern SHA256SUMS.txt
+          gh release download "$TAG" --dir files --pattern '*.dmg' || exit 0
+          cd files && sha256sum *.dmg >> SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
       - name: Remove the upload branch
         run: gh api -X DELETE "repos/$GH_REPO/git/refs/heads/release-upload"

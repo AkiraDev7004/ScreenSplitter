@@ -11,6 +11,11 @@ set -uo pipefail
 E="$1/Contents/Helpers/screensplitter-engine"; OUT="$2"
 W="$(mktemp -d)"; failed=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; failed=1; fi; }
+# Compares two outputs of "list". The order of the fields differs from call to call.
+same() { python3 -c "
+import json, sys
+a, b = (sorted(json.load(open(f)), key=lambda d: d['uuid']) for f in sys.argv[1:])
+if a != b: print('before:', a); print('now:   ', b); sys.exit(1)" "$1" "$2"; }
 displays() { system_profiler SPDisplaysDataType 2>/dev/null | grep -c "ScreenSplit [0-9]"; }
 
 "$E" list > "$W/before.json"
@@ -51,7 +56,7 @@ check "engine stops when the app closes the pipe" "! kill -0 $PID 2>/dev/null"
 sleep 3
 check "virtual displays are gone" "[ \$(displays) = 0 ]"
 "$E" list > "$W/after.json"
-check "arrangement is restored" "cmp -s '$W/before.json' '$W/after.json'"
+check "arrangement is restored" "same '$W/before.json' '$W/after.json'"
 
 # A crash must restore everything, too.
 mkfifo "$W/stdin2"; "$E" run "$W/plan.json" < "$W/stdin2" > "$W/out2.txt" 2>&1 & PID=$!
@@ -60,6 +65,6 @@ for _ in $(seq 60); do grep -q '"event"' "$W/out2.txt" && break; sleep 0.5; done
 check "starts a second time" "grep -q '\"ready\"' '$W/out2.txt'"
 kill -9 $PID; sleep 4
 "$E" list > "$W/crash.json"
-check "arrangement is restored after a crash" "cmp -s '$W/before.json' '$W/crash.json'"
+check "arrangement is restored after a crash" "same '$W/before.json' '$W/crash.json'"
 exec 3>&-
 exit $failed

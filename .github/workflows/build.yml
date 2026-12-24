@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 defaults:
   run:
@@ -23,6 +23,8 @@ defaults:
 jobs:
   windows:
     runs-on: windows-2022
+    timeout-minutes: 30
+    permissions: { contents: write } # only for the log
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -40,9 +42,9 @@ jobs:
         run: |
           setup="$(cygpath -w "$(ls "$PWD"/artifacts/release/ScreenSplitter-Setup-*.exe)")"
           powershell -NoProfile -ExecutionPolicy Bypass -File installer/Test-Update.ps1 -Setup "$setup" -Screenshot "$(cygpath -w "$PWD/windows-editor.png")" 2>&1 | tee -a windows.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: log-windows, path: "windows*" }
+      - uses: ./.github/actions/publish-log
+        if: always() && github.event_name != 'pull_request'
+        with: { name: "windows", files: "windows*", status: "${{ job.status }}" }
 
   macos:
     strategy:
@@ -52,6 +54,8 @@ jobs:
           - { os: macos-26, arch: arm64 }
           - { os: macos-15-intel, arch: x86_64 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions: { contents: write }
     env:
       LOG: macos-${{ matrix.arch }}.txt
     steps:
@@ -86,12 +90,14 @@ jobs:
       - name: Split the screen and take a picture
         if: always()
         run: bash macos/test-engine.sh artifacts/macos-${{ matrix.arch }}/ScreenSplitter.app "macos-${{ matrix.arch }}" 2>&1 | tee -a "$LOG"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "log-macos-${{ matrix.arch }}", path: "macos-${{ matrix.arch }}*" }
+      - uses: ./.github/actions/publish-log
+        if: always() && github.event_name != 'pull_request'
+        with: { name: "macos-${{ matrix.arch }}", files: "macos-${{ matrix.arch }}*", status: "${{ job.status }}" }
 
   linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -113,23 +119,6 @@ jobs:
         run: sh linux/test-update.sh artifacts/release/ScreenSplitter-*-linux-x64.tar.gz 2>&1 | tee -a linux.txt
       - uses: actions/upload-artifact@v4
         with: { name: ScreenSplitter-linux, path: artifacts/release/* }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: log-linux, path: linux.txt }
-
-  # Puts the output of all jobs on the branch "ci-logs", readable without signing in.
-  logs:
-    if: always() && github.event_name != 'pull_request'
-    needs: [ windows, macos, linux ]
-    runs-on: ubuntu-24.04
-    permissions: { contents: write }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: logs, pattern: log-*, merge-multiple: true }
-      - run: |
-          cd logs
-          echo "commit ${{ github.sha }}, run ${{ github.run_number }}: windows ${{ needs.windows.result }}, macos ${{ needs.macos.result }}, linux ${{ needs.linux.result }}" > result.txt
-          git init -q -b ci-logs
-          git add .
-          git -c user.name="github-actions" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Logs of run ${{ github.run_number }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
+      - uses: ./.github/actions/publish-log
+        if: always() && github.event_name != 'pull_request'
+        with: { name: "linux", files: "linux.txt", status: "${{ job.status }}" }
