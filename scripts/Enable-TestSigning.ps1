@@ -7,6 +7,8 @@
     driver even after its certificate was imported (Install-Driver.ps1).
 
     IMPORTANT
+      * For driver development only. Games with Easy Anti-Cheat (e.g. Rust) and
+        others do not start while this mode is on.
       * Secure Boot must be DISABLED in the UEFI/BIOS setup, otherwise
         bcdedit refuses to change the setting.
       * If BitLocker / device encryption is active, changing Secure Boot can

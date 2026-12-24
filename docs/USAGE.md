@@ -28,8 +28,7 @@
    - den Windows-Dienst **ScreenSplitter** (startet automatisch),
    - den virtuellen Anzeigetreiber „ScreenSplitter Virtual Display Adapter“ (Geräte-Manager › Grafikkarten).
 
-Sollte Windows den Treiber ablehnen, bietet das Setup an, den Testsignatur-Modus zu aktivieren – siehe
-[README › Treibersignatur](../README.md#hinweis-zur-treibersignatur--testsigning).
+Mehr zum Treiber und zu Spielen mit Anti-Cheat: [README › Treibersignatur](../README.md#treibersignatur-und-anti-cheat).
 
 ## 2. Erster Start
 

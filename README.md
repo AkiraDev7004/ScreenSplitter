@@ -107,20 +107,21 @@ flowchart LR
 Alternativ gibt es ein **portables ZIP** (Treiber und Dienst müssen dann mit den Skripten in `scripts\`
 eingerichtet werden).
 
-#### Hinweis zur Treibersignatur / Testsigning
+#### Treibersignatur und Anti-Cheat
 
 ScreenSplitter ist ein freies Projekt ohne kostenpflichtiges Microsoft-Signaturzertifikat. Der Treiber ist mit einem
 **selbst erstellten Zertifikat** signiert, das das Setup in die Zertifikatspeicher *Vertrauenswürdige
 Stammzertifizierungsstellen* und *Vertrauenswürdige Herausgeber* des Computers importiert (nur wenn es dort noch
-fehlt). Da es ein **User-Mode-Treiber (UMDF)** ist, genügt das auf den meisten Systemen – **Testsigning ist
-normalerweise nicht nötig**.
+fehlt). Da es ein **User-Mode-Treiber (UMDF)** ist, genügt das: Secure Boot
+bleibt an, und der **Testmodus von Windows wird nicht gebraucht**.
 
-Lehnt Windows den Treiber trotzdem ab, bietet das Setup an, den **Testsignatur-Modus** zu aktivieren
-(`bcdedit /set testsigning on`):
+**Spiele mit Anti-Cheat (Easy Anti-Cheat, BattlEye, Vanguard …):** ScreenSplitter lädt **keine Datei in den Windows-Kernel**
+und greift nicht in andere Programme ein. Der Treiber läuft als normaler Prozess (`WUDFHost.exe`). Es nimmt aber den
+Bildschirm auf und legt ein Fenster darüber. Mit Anti-Cheat-Spielen **wurde es noch nicht getestet**, und kein
+Anti-Cheat-Hersteller hat es freigegeben. Im Zweifel das Layout vor dem Spielen ausschalten.
 
-- **Secure Boot** muss im UEFI/BIOS deaktiviert sein.
-- Bei aktivem **BitLocker / Geräteverschlüsselung** den **Wiederherstellungsschlüssel** bereithalten.
-- Danach **Neustart**; Windows zeigt unten rechts „Testmodus“. Rückgängig: `scripts\Disable-TestSigning.ps1`.
+Den **Testmodus nicht einschalten**: Rust und andere Spiele mit Easy Anti-Cheat starten dann nicht. Die Skripte dafür sind
+nur für die Entwicklung am Treiber gedacht.
 
 | Skript (`scripts\`) | Zweck |
 |---|---|
@@ -186,8 +187,7 @@ Treiberstatus: <code>"C:\Program Files\ScreenSplitter\sstool.exe" status</code>.
 ### Deinstallation
 
 *Einstellungen › Apps › ScreenSplitter › Deinstallieren*. Dienst, Treiber, Zertifikat und Autostart werden entfernt,
-auf Wunsch auch alle Layouts. Wurde Testsigning aktiviert: `scripts\Disable-TestSigning.ps1` bzw.
-`bcdedit /set testsigning off`.
+auf Wunsch auch alle Layouts.
 
 ### Selbst bauen
 

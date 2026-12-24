@@ -72,12 +72,8 @@ de.InstallingDriver=Virtueller Anzeigetreiber wird installiert...
 en.InstallingDriver=Installing the virtual display driver...
 de.InstallingService=Dienst wird eingerichtet...
 en.InstallingService=Setting up the service...
-de.DriverFailed=Der virtuelle Anzeigetreiber konnte nicht installiert werden (Code %1).%n%nWindows akzeptiert die Treibersignatur auf diesem System nicht. Abhilfe: Testsignatur-Modus aktivieren (Secure Boot muss im BIOS deaktiviert sein; halte bei BitLocker deinen Wiederherstellungsschlüssel bereit).%n%nSoll der Testsignatur-Modus jetzt aktiviert werden? Danach ist ein Neustart nötig, anschließend das Setup erneut ausführen.
-en.DriverFailed=The virtual display driver could not be installed (code %1).%n%nWindows does not accept the driver signature on this system. Remedy: enable test signing mode (Secure Boot must be disabled in the BIOS; if BitLocker is on, keep your recovery key at hand).%n%nEnable test signing now? A reboot is required, then run the setup again.
-de.TestSigningOn=Testsignatur-Modus aktiviert. Bitte den PC neu starten und das Setup erneut ausführen.
-en.TestSigningOn=Test signing enabled. Please restart the PC and run the setup again.
-de.TestSigningFailed=Testsignatur-Modus konnte nicht aktiviert werden (ist Secure Boot noch aktiv?).
-en.TestSigningFailed=Test signing could not be enabled (is Secure Boot still enabled?).
+de.DriverFailed=Der virtuelle Anzeigetreiber konnte nicht installiert werden (Code %1).%n%nWindows hat die Treibersignatur auf diesem System nicht angenommen. Bitte starte den PC neu und führe das Setup noch einmal aus. Hilft das nicht, melde es bitte auf der GitHub-Seite von ScreenSplitter.
+en.DriverFailed=The virtual display driver could not be installed (code %1).%n%nWindows did not accept the driver signature on this system. Please restart the PC and run the setup again. If that does not help, please report it on the GitHub page of ScreenSplitter.
 de.RebootNeeded=Für die Treiberinstallation ist ein Neustart erforderlich.
 en.RebootNeeded=A reboot is required to complete the driver installation.
 de.RemoveData=Sollen auch die gespeicherten Layouts und Einstellungen gelöscht werden?
@@ -232,16 +228,9 @@ begin
   begin
     if IsUpdate() then SuppressibleMsgBox(FmtMessage(CustomMessage('DriverFailedUpdate'), [IntToStr(Code)]), mbError, MB_OK, IDOK);
     if WizardSilent() then exit;
-    if MsgBox(FmtMessage(CustomMessage('DriverFailed'), [IntToStr(Code)]), mbError, MB_YESNO) = IDYES then
-    begin
-      if Exec2(ExpandConstant('{sys}\bcdedit.exe'), '/set testsigning on') = 0 then
-      begin
-        MsgBox(CustomMessage('TestSigningOn'), mbInformation, MB_OK);
-        NeedsReboot := True;
-      end
-      else
-        MsgBox(CustomMessage('TestSigningFailed'), mbError, MB_OK);
-    end;
+    // Deliberately no offer to enable the test signing mode of Windows: games with
+    // Easy Anti-Cheat (e.g. Rust) and others do not start in it.
+    MsgBox(FmtMessage(CustomMessage('DriverFailed'), [IntToStr(Code)]), mbError, MB_OK);
   end;
 end;
 
