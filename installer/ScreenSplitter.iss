@@ -27,7 +27,7 @@
 
 #define AppName "ScreenSplitter"
 #define AppPublisher "ScreenSplitter contributors"
-#define AppUrl "https://github.com/screensplitter/screensplitter"
+#define AppUrl "https://github.com/AkiraDev7004/ScreenSplitter"
 #define ServiceName "ScreenSplitter"
 
 [Setup]

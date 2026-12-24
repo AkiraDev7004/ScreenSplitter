@@ -1,14 +1,24 @@
 # Builds and tests ScreenSplitter for Windows, macOS and Linux.
-# A temporary self-signed driver certificate is generated on the Windows
-# runner; for official releases sign with your own certificate.
+# The Windows runner signs the driver with a temporary certificate, so its setup is
+# for testing only. Releases are made with build/Publish-Release.ps1.
 name: Build
 
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash   # with pipefail, so "| tee" keeps the exit code
 
 jobs:
   windows:
@@ -21,12 +31,14 @@ jobs:
             8.0.x
             10.0.x
       - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
+        run: choco install innosetup --no-progress -y | tee windows.txt
       - name: Build all
-        shell: pwsh
-        run: ./build/Build-All.ps1 -OutputDir "${{ github.workspace }}/artifacts/release" -BuildNumber ${{ github.run_number }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File build/Build-All.ps1 -OutputDir "$(cygpath -w "$PWD/artifacts/release")" -BuildNumber ${{ github.run_number }} 2>&1 | tee -a windows.txt
       - uses: actions/upload-artifact@v4
-        with: { name: ScreenSplitter-windows, path: artifacts/release/* }
+        with: { name: ScreenSplitter-windows-test, path: artifacts/release/* }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: log-windows, path: windows.txt }
 
   macos:
     strategy:
@@ -36,31 +48,40 @@ jobs:
           - { os: macos-26, arch: arm64 }
           - { os: macos-15-intel, arch: x86_64 }
     runs-on: ${{ matrix.os }}
+    env:
+      LOG: macos-${{ matrix.arch }}.txt
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - name: Engine tests
-        run: swift test --package-path macos/Engine
-      - name: App tests
         run: |
-          dotnet test tests/ScreenSplitter.Tests -c Release
-          dotnet test tests/ScreenSplitter.Desktop.Tests -c Release
+          { sw_vers; uname -m; swift --version; swift test --package-path macos/Engine; } 2>&1 | tee -a "$LOG"
       - name: Build app and disk image
-        run: bash macos/build.sh artifacts/release
+        if: always()
+        run: bash macos/build.sh artifacts/release 2>&1 | tee -a "$LOG"
       - uses: actions/upload-artifact@v4
         with: { name: "ScreenSplitter-macos-${{ matrix.arch }}", path: artifacts/release/* }
+      - name: App tests
+        if: always()
+        run: |
+          { dotnet test tests/ScreenSplitter.Tests -c Release; dotnet test tests/ScreenSplitter.Desktop.Tests -c Release; } 2>&1 | tee -a "$LOG"
       - name: Self test with real virtual displays
+        if: always()
         # Creates two virtual displays on this Mac, arranges them and, if screen
         # recording is allowed, checks the captured pictures. A green job without the
         # second part does not prove that the picture is shown.
         run: |
           E=artifacts/macos-${{ matrix.arch }}/ScreenSplitter.app/Contents/Helpers/screensplitter-engine
-          "$E" list
-          "$E" selftest | tee selftest.txt
-          exit_code=${PIPESTATUS[0]}
+          { echo "== list"; "$E" list; echo "== permission"; "$E" permission && echo allowed || echo "exit $?"; } 2>&1 | tee -a "$LOG"
+          echo "== selftest" | tee -a "$LOG"
+          result=0; "$E" selftest 2>&1 | tee selftest.txt || result=$?
+          { cat selftest.txt; echo "exit $result"; } >> "$LOG"
           if grep -q "capture skipped" selftest.txt; then echo "::warning title=macOS self test::Only the virtual displays were tested. Capturing needs the screen recording permission, which this runner does not grant."; fi
-          exit $exit_code
+          exit $result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "log-macos-${{ matrix.arch }}", path: "macos-${{ matrix.arch }}.txt" }
 
   linux:
     runs-on: ubuntu-24.04
@@ -70,28 +91,36 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - name: Tests
         run: |
-          dotnet test tests/ScreenSplitter.Tests -c Release
-          dotnet test tests/ScreenSplitter.Desktop.Tests -c Release
+          { dotnet test tests/ScreenSplitter.Tests -c Release; dotnet test tests/ScreenSplitter.Desktop.Tests -c Release; } 2>&1 | tee -a linux.txt
       - name: Build packages
-        run: sh linux/build.sh artifacts/release
+        run: sh linux/build.sh artifacts/release 2>&1 | tee -a linux.txt
       - name: Split a real X11 screen
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends xvfb x11-xserver-utils x11-utils xdotool wmctrl xterm openbox i3-wm
           chmod +x artifacts/linux-x64/ScreenSplitter
-          sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" openbox
           echo 'font pango:monospace 8' > "$RUNNER_TEMP/i3.cfg"
-          sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" i3 -c "$RUNNER_TEMP/i3.cfg"
+          sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" openbox 2>&1 | tee -a linux.txt
+          sh linux/test-x11.sh "$PWD/artifacts/linux-x64/ScreenSplitter" i3 -c "$RUNNER_TEMP/i3.cfg" 2>&1 | tee -a linux.txt
       - uses: actions/upload-artifact@v4
         with: { name: ScreenSplitter-linux, path: artifacts/release/* }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: log-linux, path: linux.txt }
 
-  release:
-    if: github.ref_type == 'tag'
+  # Puts the output of all jobs on the branch "ci-logs", readable without signing in.
+  logs:
+    if: always() && github.event_name != 'pull_request'
     needs: [ windows, macos, linux ]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: release, merge-multiple: true }
-      - uses: softprops/action-gh-release@v2
-        with: { files: release/*, generate_release_notes: true }
+        with: { path: logs, pattern: log-*, merge-multiple: true }
+      - run: |
+          cd logs
+          echo "commit ${{ github.sha }}, run ${{ github.run_number }}: windows ${{ needs.windows.result }}, macos ${{ needs.macos.result }}, linux ${{ needs.linux.result }}" > result.txt
+          git init -q -b ci-logs
+          git add .
+          git -c user.name="github-actions" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Logs of run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs

@@ -197,7 +197,7 @@ Voraussetzungen:
 - Das **WDK muss nicht installiert sein**: es wird automatisch als NuGet-Paket geladen.
 
 ```powershell
-git clone https://github.com/<user>/ScreenSplitter.git
+git clone https://github.com/AkiraDev7004/ScreenSplitter.git
 cd ScreenSplitter
 powershell -ExecutionPolicy Bypass -File build\Build-All.ps1 -OutputDir .\artifacts\release
 ```
