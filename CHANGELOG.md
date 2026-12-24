@@ -12,13 +12,15 @@ project uses [Semantic Versioning](https://semver.org/).
   layout comes back by itself. Can be switched off in the settings.
   - Updates are signed. A download that was changed, truncated or replaced is never installed.
   - Linux: works for copies installed with `install.sh`. macOS: opens the download page.
-- macOS: tested on real Macs (macOS 26 on an Apple chip, macOS 15 on Intel) with every change:
-  virtual displays are created, arranged, captured and removed again, also after a crash.
+- macOS (experimental): disk images for Apple chips and Intel. With every change GitHub's Macs (macOS 26
+  on an Apple chip, macOS 15 on Intel) split their screen into three monitors, capture the pictures and
+  check that everything is restored, also after a crash. Not tested yet: a real monitor, long use.
 
 ### Fixed
 - Setup: waits until the old service has really ended, reports a service or driver that does not
   start instead of hiding it, and an active layout returns after an update in any case.
-- macOS: the engine could not be compiled with Xcode 16.
+- macOS: the Dock was hidden behind the picture, the resolution of the physical display could change
+  while it was split, and the engine could not be compiled with Xcode 16.
 
 ## [1.1.0] – 2026-12-24 (not published)
 

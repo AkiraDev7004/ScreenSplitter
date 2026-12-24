@@ -22,6 +22,7 @@ screens() { osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.deepUnwrap($
 dock() { osascript -l JavaScript -e 'ObjC.import("AppKit"); const s = $.NSScreen.screens.objectAtIndex(0); Math.round(s.visibleFrame.origin.y - s.frame.origin.y)'; }
 displays() { screens | grep -c "^ScreenSplit [0-9]"; }
 
+sleep 5 # the self test before this one ended a moment ago
 "$E" list > "$W/before.json"
 read -r UUID WIDTH HEIGHT < <(python3 -c "
 import json; d=[x for x in json.load(open('$W/before.json')) if x['primary']][0]; print(d['uuid'], d['width'], d['height'])")
@@ -55,7 +56,7 @@ check "the physical display keeps its resolution" "python3 -c \"
 import json
 a, b = ({d['uuid']: [d[k] for k in ('width', 'height', 'scale', 'refreshHz')] for d in json.load(open(f))} for f in ('$W/before.json', '$W/during.json'))
 print(a, b); assert a == b\""
-screens
+SCREENS="$(screens)"; echo "$SCREENS"
 for i in 1 2 3 4; do screencapture -x -D "$i" "$OUT-2-display$i.png"; done
 # The picture on the physical display must consist of the three virtual ones.
 sips -g pixelWidth -g pixelHeight "$OUT"-2-display*.png | grep pixel | paste - - 
@@ -69,11 +70,18 @@ check "virtual displays are gone" "[ \$(displays) = 0 ]"
 "$E" list > "$W/after.json"
 check "arrangement is restored" "same '$W/before.json' '$W/after.json'"
 
+# Switching to another layout: the next start follows at once, while macOS still restores.
+mkfifo "$W/stdin3"; "$E" run "$W/plan.json" < "$W/stdin3" > "$W/out3.txt" 2>&1 & PID=$!
+exec 3> "$W/stdin3"
+for _ in $(seq 60); do grep -q '"event"' "$W/out3.txt" && break; sleep 0.5; done
+exec 3>&-; wait $PID
+
 # A crash must restore everything, too.
 mkfifo "$W/stdin2"; "$E" run "$W/plan.json" < "$W/stdin2" > "$W/out2.txt" 2>&1 & PID=$!
 exec 3> "$W/stdin2"
 for _ in $(seq 60); do grep -q '"event"' "$W/out2.txt" && break; sleep 0.5; done
 check "starts a second time" "grep -q '\"ready\"' '$W/out2.txt'"
+check "same arrangement after switching at once" "[ \"\$(screens)\" = \"$SCREENS\" ]"
 kill -9 $PID; sleep 4
 "$E" list > "$W/crash.json"
 check "arrangement is restored after a crash" "same '$W/before.json' '$W/crash.json'"

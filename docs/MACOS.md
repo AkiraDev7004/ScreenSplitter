@@ -2,9 +2,10 @@
 
 *English summary at the end.*
 
-> **Stand:** Die macOS-Version ist geschrieben, lief aber noch **nie auf einem echten Mac**. Geprüft sind die
-> Oberfläche, die Anordnungslogik und das Verhalten bei Sperren, Trennen und Abstürzen (automatische Tests) sowie die
-> Typen des gesamten Swift-Codes. Bitte zuerst den [Selbsttest](#selbsttest) ausführen.
+> **Stand:** Bei jeder Änderung läuft die macOS-Version auf zwei Macs von GitHub (macOS 26 mit Apple-Chip, macOS 15 mit
+> Intel). Geprüft wird dort: Bildschirm in drei Monitore teilen, Hauptmonitor, Dock und Auflösung, Bilder aufnehmen, und dass
+> nach dem Beenden und nach einem Absturz alles wieder wie vorher ist. **Noch nicht geprüft:** ein echter Monitor oder
+> Fernseher, Retina, der Freigabe-Dialog und stundenlange Nutzung. Bitte zuerst den [Selbsttest](#selbsttest) ausführen.
 
 ## Voraussetzungen
 
@@ -15,6 +16,13 @@
 - Freigabe **Bedienungshilfen** (optional): Damit ziehen offene Fenster beim Aktivieren automatisch um.
 
 Kein Treiber, keine Administratorrechte.
+
+## Installieren
+
+Aus dem [neuesten Release](https://github.com/AkiraDev7004/ScreenSplitter/releases/latest) die `.dmg` laden: `arm64` für Macs mit
+Apple-Chip (M1 und neuer, also auch Mac Studio), `x86_64` für Intel. Öffnen und ScreenSplitter in den Ordner *Programme*
+ziehen. Beim ersten Start muss die App einmal unter *Systemeinstellungen › Datenschutz & Sicherheit › Dennoch öffnen* erlaubt
+werden. Die Images baut GitHub ein paar Minuten bis Stunden nach dem Release, je nachdem, wann dort ein Mac frei ist.
 
 ## Selbst bauen
 
@@ -77,6 +85,7 @@ Logs: `~/Library/Application Support/ScreenSplitter/Logs/App.log`
 ## English summary
 
 The macOS version uses virtual displays (`CGVirtualDisplay`), ScreenCaptureKit and a borderless window on the real display;
-no driver and no admin rights. **It has not run on a real Mac yet.** Build it with `bash macos/build.sh` (Xcode command line
+no driver and no admin rights. **It passes the automatic tests on GitHub's Macs (macOS 26 Apple chip, macOS 15 Intel), but has not been used with a real
+monitor yet.** Get the `.dmg` from the latest release or build it with `bash macos/build.sh` (Xcode command line
 tools and .NET 10 SDK), then run `screensplitter-engine selftest`. Screen recording permission is required, accessibility is
 optional (moves open windows). The virtual displays vanish as soon as the program ends.

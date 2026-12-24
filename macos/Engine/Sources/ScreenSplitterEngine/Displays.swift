@@ -6,7 +6,7 @@ import CVirtualDisplay
 import EngineCore
 
 /// One physical display as reported by `screensplitter-engine list`.
-struct DisplayInfo: Codable {
+struct DisplayInfo: Codable, Equatable {
     var id: UInt32
     var uuid: String
     var name: String

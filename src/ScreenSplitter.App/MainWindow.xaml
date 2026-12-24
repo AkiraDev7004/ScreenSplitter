@@ -47,7 +47,7 @@
 
             <!-- Side panel -->
             <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,4,14,14">
+                <ScrollViewer x:Name="SideScroll" VerticalScrollBarVisibility="Auto" Padding="14,4,14,14">
                     <StackPanel>
                         <TextBlock Text="PHYSISCHER BILDSCHIRM" Style="{StaticResource SectionHeader}" />
                         <Border Background="{StaticResource BgBrush}" CornerRadius="6" Height="110" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">

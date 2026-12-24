@@ -51,7 +51,7 @@ bei GitHub.
 | System | Stand | Anleitung |
 |---|---|---|
 | **Windows 10 / 11** (64 Bit) | ✅ vollständig, im Alltag erprobt | hier und in der [Bedienungsanleitung](docs/USAGE.md) |
-| **macOS** (empfohlen ab 15) | 🧪 geschrieben, aber **noch nie auf einem echten Mac gelaufen** | [docs/MACOS.md](docs/MACOS.md) |
+| **macOS** (empfohlen ab 15) | 🧪 läuft auf GitHubs Macs (Apple-Chip und Intel) durch alle automatischen Tests, **aber noch ohne echten Bildschirm und Alltag** | [docs/MACOS.md](docs/MACOS.md) |
 | **Linux mit X11** und Openbox, i3 oder Metacity | ✅ auf virtuellen Bildschirmen getestet | [docs/LINUX.md](docs/LINUX.md) |
 | Linux mit GNOME, KDE, XFCE, Cinnamon oder Wayland | ❌ geht noch nicht, das Programm sagt es dir | [warum?](docs/LINUX.md) |
 
@@ -250,7 +250,7 @@ multiple monitors – even on the login and lock screen and for UAC prompts. Fre
 | Platform | State | Guide |
 |---|---|---|
 | **Windows 10 / 11** (64-bit) | ✅ complete, in daily use | below |
-| **macOS** (15+ recommended) | 🧪 written, but it has **never run on a real Mac yet** | [docs/MACOS.md](docs/MACOS.md#english-summary) |
+| **macOS** (15+ recommended) | 🧪 passes all automatic tests on GitHub's Macs (Apple chip and Intel), **but not yet used with a real monitor** | [docs/MACOS.md](docs/MACOS.md#english-summary) |
 | **Linux on X11** with Openbox, i3 or Metacity | ✅ tested on virtual screens | [docs/LINUX.md](docs/LINUX.md#english-summary) |
 | Linux with GNOME, KDE, XFCE, Cinnamon or Wayland | ❌ not supported yet, the program tells you | [docs/LINUX.md](docs/LINUX.md#english-summary) |
 

@@ -40,6 +40,7 @@ public partial class App : Application
         _mutex = new Mutex(true, MutexName, out bool createdNew);
         if (!createdNew)
         {
+            if (e.Args.Contains("--render-test")) { Shutdown(1); return; } // do not disturb the running program
             try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch (WaitHandleCannotBeOpenedException) { }
             Shutdown();
             return;

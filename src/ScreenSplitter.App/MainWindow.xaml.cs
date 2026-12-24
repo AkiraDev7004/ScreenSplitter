@@ -608,7 +608,15 @@ public partial class MainWindow : Window
         Canvas.SelectedIndex = 1;
         UpdateAll();
         UpdateLayout();
+        SaveContentAsPng(pngPath);
+        if (documentation) return;
+        SideScroll.ScrollToEnd(); // settings and updates
+        UpdateLayout();
+        SaveContentAsPng(Path.ChangeExtension(pngPath, null) + "-settings.png");
+    }
 
+    private void SaveContentAsPng(string pngPath)
+    {
         var dpi = VisualTreeHelper.GetDpi(this);
         var root = (FrameworkElement)Content;
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(

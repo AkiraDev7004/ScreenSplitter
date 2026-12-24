@@ -24,6 +24,20 @@ func displaysFromChild() -> [DisplayInfo] {
     return (try? JSONDecoder().decode([DisplayInfo].self, from: data)) ?? []
 }
 
+/// Right after another layout ended macOS is still restoring the arrangement. Waits until
+/// two readings are equal and the main display is back at the origin.
+func settledDisplays() -> [DisplayInfo] {
+    var previous = displaysFromChild()
+    for _ in 0..<12 {
+        Thread.sleep(forTimeInterval: 0.4)
+        let current = displaysFromChild()
+        let main = current.first { $0.primary }
+        if current == previous, let main, main.x == 0, main.y == 0 { break }
+        previous = current
+    }
+    return previous
+}
+
 @MainActor func start(_ plan: Plan, _ displays: [DisplayInfo], selfTest: Bool) -> Never {
     guard let physical = displays.first(where: { $0.uuid == plan.target.devicePath }) else { fail(.displayGone, "Der Bildschirm des Layouts ist nicht angeschlossen.") }
     guard physical.width == plan.target.width, physical.height == plan.target.height else {
@@ -67,10 +81,11 @@ case "run" where arguments.count == 2:
         while readLine() != nil {}
         exit(ExitCode.ok.rawValue)
     }
-    MainActor.assumeIsolated { start(plan, displaysFromChild(), selfTest: false) }
+    let displays = settledDisplays()
+    MainActor.assumeIsolated { start(plan, displays, selfTest: false) }
 
 case "selftest":
-    let displays = displaysFromChild()
+    let displays = settledDisplays()
     guard let main = displays.first(where: { $0.primary }) ?? displays.first else { fail(.displayGone, "no display") }
     let half = main.width / 4 * 2
     let plan = Plan(target: .init(devicePath: main.uuid, width: main.width, height: main.height), monitors: [

@@ -31,7 +31,7 @@ ScreenSplitter erkennt die Oberfläche und sagt dir, ob es geht:
 
 ## Installieren
 
-Das Paket passend zu deinem System entpacken und installieren. Root-Rechte sind nicht nötig.
+Das Paket passend zu deinem System aus dem [neuesten Release](https://github.com/AkiraDev7004/ScreenSplitter/releases/latest) laden, entpacken und installieren. Root-Rechte sind nicht nötig.
 
 | Paket | Für |
 |---|---|
