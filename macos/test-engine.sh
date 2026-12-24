@@ -16,7 +16,11 @@ same() { python3 -c "
 import json, sys
 a, b = (sorted(json.load(open(f)), key=lambda d: d['uuid']) for f in sys.argv[1:])
 if a != b: print('before:', a); print('now:   ', b); sys.exit(1)" "$1" "$2"; }
-displays() { system_profiler SPDisplaysDataType 2>/dev/null | grep -c "ScreenSplit [0-9]"; }
+# Every display programs can see (system_profiler leaves out the virtual ones).
+screens() { osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.deepUnwrap($.NSScreen.screens.valueForKey("localizedName")).map((n, i) => { const f = $.NSScreen.screens.objectAtIndex(i).frame; return `${n}: ${f.size.width}x${f.size.height} at ${f.origin.x},${f.origin.y}` }).join("\n")'; }
+# Height of the Dock on the main display, 0 if it is somewhere else.
+dock() { osascript -l JavaScript -e 'ObjC.import("AppKit"); const s = $.NSScreen.screens.objectAtIndex(0); Math.round(s.visibleFrame.origin.y - s.frame.origin.y)'; }
+displays() { screens | grep -c "^ScreenSplit [0-9]"; }
 
 "$E" list > "$W/before.json"
 read -r UUID WIDTH HEIGHT < <(python3 -c "
@@ -32,6 +36,7 @@ json.dump({"schemaVersion": 1, "name": "test", "target": {"devicePath": uuid, "f
                {"x": a, "y": b, "width": w - a, "height": h - b, "isPrimary": False}]}, open(path, "w"))
 P
 screencapture -x "$OUT-1-before.png"
+DOCK=$(dock); echo "height of the Dock: $DOCK"
 
 mkfifo "$W/stdin"
 "$E" run "$W/plan.json" < "$W/stdin" > "$W/out.txt" 2>&1 & PID=$!
@@ -42,12 +47,14 @@ check "engine reports ready" "grep -q '\"ready\"' '$W/out.txt'"
 check "three virtual displays exist" "[ \$(displays) = 3 ]"
 open -a Calculator 2>/dev/null; sleep 6
 check "engine still runs" "kill -0 $PID"
+check "the Dock is on the main virtual display ($(dock))" "[ \$(dock) -gt 0 ] || [ $DOCK = 0 ]"
 
 # The physical display is the one the engine still lists.
 "$E" list > "$W/during.json"; cat "$W/during.json"; echo
-N=$(system_profiler SPDisplaysDataType 2>/dev/null | grep -c "Resolution:")
-echo "$N displays connected"
-for i in $(seq "$N"); do screencapture -x -D "$i" "$OUT-2-display$i.png"; done
+screens
+for i in 1 2 3 4; do screencapture -x -D "$i" "$OUT-2-display$i.png"; done
+# The picture on the physical display must consist of the three virtual ones.
+sips -g pixelWidth -g pixelHeight "$OUT"-2-display*.png | grep pixel | paste - - 
 echo "cpu of the engine: $(ps -o %cpu= -p $PID) %, memory: $(( $(ps -o rss= -p $PID) / 1024 )) MB"
 
 exec 3>&-

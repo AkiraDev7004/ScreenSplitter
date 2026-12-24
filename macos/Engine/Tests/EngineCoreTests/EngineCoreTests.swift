@@ -30,7 +30,15 @@ final class EngineCoreTests: XCTestCase {
     func testRetinaTvAsOnlyDisplay() {
         let a = Geometry.arrange(tv, physical: IntRect(x: 0, y: 0, width: 1920, height: 1080), others: [], scale: 2)
         XCTAssertEqual(a.virtual, [IntRect(x: 0, y: 0, width: 1280, height: 1080), IntRect(x: 1280, y: 0, width: 640, height: 540), IntRect(x: 1280, y: 540, width: 640, height: 540)])
-        XCTAssertEqual(a.physical, IntRect(x: 0, y: 1080, width: 1920, height: 1080))
+        XCTAssertEqual(a.physical, IntRect(x: 1920, y: -1080, width: 1920, height: 1080))
+    }
+
+    func testPhysicalDisplayIsNotBelowAMonitor() { // the Dock would be hidden there
+        let blocked = [IntRect(x: 1920, y: -1080, width: 1920, height: 1080), IntRect(x: -1920, y: -1080, width: 1920, height: 1080), IntRect(x: 1920, y: 0, width: 1920, height: 1080)]
+        for n in 0...blocked.count {
+            let a = Geometry.arrange(tv, physical: IntRect(x: 0, y: 0, width: 1920, height: 1080), others: Array(blocked.prefix(n)), scale: 2)
+            for v in a.virtual { XCTAssertFalse(a.physical.y >= v.maxY && a.physical.x < v.maxX && v.x < a.physical.maxX, "\(n): \(a.physical)") }
+        }
     }
 
     func testNonRetinaKeepsPixelSizes() {

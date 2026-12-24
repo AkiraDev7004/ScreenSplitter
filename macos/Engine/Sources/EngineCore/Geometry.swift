@@ -41,9 +41,13 @@ public enum Geometry {
         let left = virtual.map(\.x).min() ?? physical.x, right = virtual.map(\.maxX).max() ?? physical.maxX
         let top = virtual.map(\.y).min() ?? physical.y, bottom = virtual.map(\.maxY).max() ?? physical.maxY
 
+        // Best place: touching only at a corner. The mouse cannot slip over an edge there.
+        // Below the virtual monitors is the last choice, because macOS shows the Dock on
+        // the lowest display, where the cover would hide it.
         let w = physical.width, h = physical.height
-        let candidates = [(left, bottom), (right, top), (left - w, top), (left, top - h)]
-            .map { IntRect(x: $0.0, y: $0.1, width: w, height: h) }
+        let corners = [(right, top - h), (left - w, top - h), (right, bottom), (left - w, bottom)]
+        let sides = [(right, top), (left - w, top), (left, top - h), (left, bottom)]
+        let candidates = (corners + sides).map { IntRect(x: $0.0, y: $0.1, width: w, height: h) }
         var parked = candidates.first { c in !others.contains { $0.intersects(c) } }
             ?? IntRect(x: left, y: max(bottom, others.map(\.maxY).max() ?? bottom), width: w, height: h)
 
