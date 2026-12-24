@@ -271,6 +271,15 @@ namespace
         Expect(g_window.Restores == 0 && g_window.Activations == 0, "without restoring or activating it");
         Close();
 
+        // ---- a program that is loading does not react for a while
+        Open(WS_POPUP, target, L"loading");
+        Sleep(2000);
+        Pump(20);
+        SetWindowPos(g_window.Hwnd, nullptr, target.left, target.top, target.right - target.left, target.bottom - target.top, SWP_NOZORDER);
+        Pump(2000);
+        Expect(isOneMonitor(windowRect()), "a program that did not react while loading is brought back too");
+        Close();
+
         // ---- 5. games. This program was started from a folder of games.
         const RECT middle{ second.left + 60, second.top + 60, second.left + 60 + (second.right - second.left) / 2, second.top + 60 + (second.bottom - second.top) / 2 };
         Open(WS_POPUP, second, L"game");

@@ -28,6 +28,7 @@ namespace ss
             int Monitor = -1;        // virtual monitor on which the window was last
             int Moves = 0;           // moves since FirstMove
             ULONGLONG FirstMove = 0;
+            ULONGLONG LastMove = 0;
             ULONGLONG NotBefore = 0; // pause for windows that keep going back
             bool Seen = false;
         };

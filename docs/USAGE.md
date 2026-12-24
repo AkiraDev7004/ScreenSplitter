@@ -142,6 +142,8 @@ Solange ein Spiel im Vordergrund ist, bleibt der Mauszeiger darin:
 - **Vollbild:** die ganze Zeit. Mit **Alt+Tab** oder der Windows-Taste kommst du heraus.
 - **Fenster:** nur, während das Spiel den Zeiger versteckt (Umsehen). Im Menü kannst du das Fenster normal verlassen.
 
+Manche Spiele zeichnen einen eigenen Zeiger und verstecken den von Windows. Dann hilft auch im Fenster nur Alt+Tab.
+
 Abschalten: **Einstellungen › Maus in Spielen festhalten**. Die Änderung gilt sofort.
 
 ### Updates
@@ -209,7 +211,7 @@ Letzter Ausweg: Abgesicherter Modus oder in einer Admin-Konsole `sc stop ScreenS
 | Geschützte Videos schwarz | DRM-Inhalte lassen sich nicht übertragen (Windows-Einschränkung) |
 | Mauszeiger springt | der Zeiger wird aus dem verdeckten physischen Bereich ferngehalten – Monitore so anordnen, dass sie sich berühren |
 | Mauszeiger verlässt ein Spiel | im Log `C:\ProgramData\ScreenSplitter\Logs\Compositor.log` nach „Pointer stays in“ suchen; fehlt das Spiel dort, bitte mit Namen melden |
-| Firefox zeigt im Vollbild wieder „… ist jetzt im Vollbildmodus“, wenn du anderswo ein Fenster minimierst | das macht Firefox selbst: Windows aktiviert nach dem Minimieren das nächste Fenster. Abschalten: `about:config` → `full-screen-api.warning.timeout` → `0` |
+| Firefox zeigt im Vollbild wieder „… ist jetzt im Vollbildmodus“, wenn du anderswo ein Fenster minimierst | ab 1.3.0 verschiebt ScreenSplitter Firefox nicht mehr unnötig. Kommt der Hinweis trotzdem, zeigt Firefox ihn selbst, weil Windows nach dem Minimieren das nächste Fenster aktiviert. Abschalten: `about:config` → `full-screen-api.warning.timeout` → `0` |
 | Layout nach Neustart nicht aktiv | „Mit Windows starten“ prüfen und Layout einmal übernehmen **und bestätigen** |
 
 **Logs:** `C:\ProgramData\ScreenSplitter\Logs\` – `Service.log`, `Compositor.log`, `App.log`.

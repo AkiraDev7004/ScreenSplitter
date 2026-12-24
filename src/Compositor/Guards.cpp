@@ -175,12 +175,14 @@ namespace ss
         Entry& e = m_Windows[hwnd];
         e.Seen = true;
         const ULONGLONG now = GetTickCount64();
-        if (now < e.NotBefore) return;
+        // A program that is loading reacts late to a move: give it time, do not count it again.
+        if (now < e.NotBefore || now - e.LastMove < 900) return;
+        e.LastMove = now;
         if (now - e.FirstMove > 10000) { e.FirstMove = now; e.Moves = 0; }
         if (++e.Moves > 4)
         {
             // Never fight with a program: that would be an endless animation.
-            e.NotBefore = now + 60000;
+            e.NotBefore = now + 10000;
             SS_WARN(L"Window '%s' keeps going back to the physical display - pausing", cls.c_str());
             return;
         }
@@ -243,7 +245,10 @@ namespace ss
         // ShowCursor(FALSE) clears the flags, SetCursor(nullptr) only the handle.
         // CURSOR_SUPPRESSED (touch) does not count.
         const bool hidden = GetCursorInfo(&ci) && (ci.flags == 0 || (ci.flags == CURSOR_SHOWING && !ci.hCursor));
-        const bool fullscreen = Contains(client, mi.rcMonitor) || AlmostEqual(client, mi.rcMonitor);
+        // A maximized window that draws its own title bar can cover a monitor without a
+        // taskbar completely, but it is no fullscreen window.
+        const bool maximized = IsZoomed(hwnd) && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+        const bool fullscreen = !maximized && (Contains(client, mi.rcMonitor) || AlmostEqual(client, mi.rcMonitor));
 
         // Fullscreen: the whole time, also in the menus of the game. Other programs only
         // while they hide the pointer; a video shows it again with the first movement.
