@@ -20,6 +20,12 @@ $script:failed = $false
 function Assert-That([string]$What, [bool]$Ok) {
     if ($Ok) { Write-Host "ok   $What" } else { Write-Host "FAIL $What"; $script:failed = $true }
 }
+# The setup only gives the start command, the service needs a moment after it.
+function Assert-ServiceRuns {
+    $service = Get-Service ScreenSplitter -ErrorAction SilentlyContinue
+    if ($service) { try { $service.WaitForStatus('Running', '00:00:15') } catch { } ; $service.Refresh() }
+    Assert-That 'service is running' ($service -and $service.Status -eq 'Running')
+}
 function Show-Log([string]$File) {
     Get-Content $File | Select-String 'Exec |Message box|Error|error|Exception|not ' | ForEach-Object { '     ' + $_.Line.Substring(0, [Math]::Min(230, $_.Line.Length)) }
 }
@@ -47,7 +53,7 @@ Write-Host '== fresh installation'
 $first = if ($Previous) { $Previous } else { $Setup }
 Invoke-Setup '/VERYSILENT /NORESTART' "$log\install.log" $first
 Write-Host "     installed version: $((Get-Item $app).VersionInfo.FileVersion)"
-Assert-That 'service is running' ((Get-Service ScreenSplitter -ErrorAction SilentlyContinue).Status -eq 'Running')
+Assert-ServiceRuns
 
 if ($Screenshot) {
     $r = Start-Process $app "--render-test `"$Screenshot`"" -PassThru
@@ -82,7 +88,7 @@ $expected = (Get-Item $Setup).VersionInfo.FileVersion.Trim()
 $actual = (Get-Item $app).VersionInfo.FileVersion.Trim()
 Assert-That "installed version is $actual, setup is $expected" ($actual -eq $expected)
 Assert-That 'new program is running' ($null -ne (Get-Process ScreenSplitter -ErrorAction SilentlyContinue))
-Assert-That 'service is running' ((Get-Service ScreenSplitter).Status -eq 'Running')
+Assert-ServiceRuns
 $serviceLog = Get-ChildItem "$env:ProgramData\ScreenSplitter\Logs" -Filter 'Service*.log' | ForEach-Object { Get-Content $_.FullName -Tail 25 }
 $serviceLog | ForEach-Object { '     ' + $_ }
 $start = ($serviceLog | Select-String 'Service started' | Select-Object -Last 1).LineNumber

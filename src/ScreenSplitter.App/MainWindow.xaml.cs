@@ -630,16 +630,15 @@ public partial class MainWindow : Window
         sample.UpdateButton.Content = "Jetzt aktualisieren";
         sample.Show();
         sample.UpdateLayout();
-        SavePng(sample, Path.ChangeExtension(pngPath, null) + "-update.png");
+        SavePng(sample, sample, Path.ChangeExtension(pngPath, null) + "-update.png");
         sample.Close();
     }
 
-    private void SaveContentAsPng(string pngPath) => SavePng(this, pngPath);
+    private void SaveContentAsPng(string pngPath) => SavePng(this, (FrameworkElement)Content, pngPath);
 
-    private static void SavePng(Window window, string pngPath)
+    private static void SavePng(Window window, FrameworkElement root, string pngPath)
     {
         var dpi = VisualTreeHelper.GetDpi(window);
-        var root = (FrameworkElement)window.Content;
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
             (int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY),
             dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
