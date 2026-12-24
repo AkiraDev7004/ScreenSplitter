@@ -48,13 +48,32 @@ public sealed class UpdateTests : IDisposable
     };
 
     [Fact]
-    public async Task NewerVersion_IsDownloadedAndVerified()
+    public async Task NewerVersion_IsOnlyReported_UntilTheUserWantsIt()
     {
         _server.Manifest = Release("1.3.0").Sign(Key);
         using var u = Create();
         await u.CheckNowAsync();
-        Assert.Equal(UpdateState.Ready, u.State);
+        await u.CheckNowAsync();
+        Assert.Equal(UpdateState.Available, u.State);
         Assert.Equal(new Version(1, 3, 0), u.NewVersion);
+        Assert.True(UpdateTexts.HasUpdate(u));
+        Assert.Equal("Jetzt aktualisieren", UpdateTexts.Button(u));
+        Assert.Equal(0, _server.FileRequests);
+        Assert.Null(u.OpenVerified());
+    }
+
+    [Fact]
+    public async Task Download_LoadsAndVerifies()
+    {
+        _server.Manifest = Release("1.3.0").Sign(Key);
+        using var u = Create();
+        Assert.False(await u.DownloadAsync()); // nothing known yet
+        await u.CheckNowAsync();
+        var percent = new List<int>();
+        u.Changed += () => { lock (percent) percent.Add(u.Percent); };
+        Assert.True(await u.DownloadAsync());
+        Assert.Equal(UpdateState.Ready, u.State);
+        Assert.Equal(100, percent[^1]);
         using var file = u.OpenVerified();
         Assert.NotNull(file);
         Assert.Equal(Setup.Length, file.Length);
@@ -64,7 +83,7 @@ public sealed class UpdateTests : IDisposable
         await u.CheckNowAsync();
         using var restarted = Create();
         await restarted.CheckNowAsync();
-        Assert.Equal(UpdateState.Ready, restarted.State);
+        Assert.True(await restarted.DownloadAsync());
         Assert.Equal(1, _server.FileRequests);
     }
 
@@ -122,7 +141,9 @@ public sealed class UpdateTests : IDisposable
             _server.File = bad;
             using var u = Create();
             await u.CheckNowAsync();
-            Assert.Equal(UpdateState.Failed, u.State);
+            Assert.False(await u.DownloadAsync());
+            Assert.Equal(UpdateState.Available, u.State); // the button stays, the user can try again
+            Assert.Contains("beschädigt", UpdateTexts.Details(u));
             Assert.Null(u.OpenVerified());
             Assert.Empty(Directory.GetFiles(_folder));
         }
@@ -134,10 +155,11 @@ public sealed class UpdateTests : IDisposable
         _server.Manifest = Release("1.3.0").Sign(Key);
         using var u = Create();
         await u.CheckNowAsync();
+        Assert.True(await u.DownloadAsync());
         File.WriteAllBytes(u.ReadyFile!, Enumerable.Reverse(Setup).ToArray());
         Assert.Null(u.OpenVerified());
-        Assert.Equal(UpdateState.Failed, u.State);
-        await u.CheckNowAsync(); // loads a fresh copy
+        Assert.Equal(UpdateState.Available, u.State);
+        Assert.True(await u.DownloadAsync()); // loads a fresh copy
         using var file = u.OpenVerified();
         Assert.NotNull(file);
         if (OperatingSystem.IsWindows()) Assert.Throws<IOException>(() => File.WriteAllText(u.ReadyFile!, "swap while installing"));
@@ -150,7 +172,25 @@ public sealed class UpdateTests : IDisposable
         using var u = Create(canInstall: false);
         await u.CheckNowAsync();
         Assert.Equal(UpdateState.Available, u.State);
+        Assert.False(await u.DownloadAsync());
+        Assert.Equal("Download-Seite öffnen", UpdateTexts.Button(u));
         Assert.Equal(0, _server.FileRequests);
+    }
+
+    [Fact]
+    public async Task ConnectionLostDuringDownload_CanBeRetried()
+    {
+        _server.Manifest = Release("1.3.0").Sign(Key);
+        using var u = Create();
+        await u.CheckNowAsync();
+        byte[]? manifest = _server.Manifest;
+        _server.Manifest = null; // offline
+        Assert.False(await u.DownloadAsync());
+        Assert.Equal(UpdateState.Available, u.State);
+        Assert.Contains("Verbindung", UpdateTexts.Details(u));
+        _server.Manifest = manifest;
+        Assert.True(await u.DownloadAsync());
+        Assert.Null(u.DownloadError);
     }
 
     [Fact]
@@ -163,12 +203,13 @@ public sealed class UpdateTests : IDisposable
         await Until(() => _server.ManifestRequests >= 2);
         Assert.Contains(UpdateState.Failed, states.ToArray());
         _server.Manifest = Release("1.3.0").Sign(Key);
-        await Until(() => u.State == UpdateState.Ready);
+        await Until(() => u.State == UpdateState.Available);
         int before = _server.ManifestRequests;
         await Until(() => _server.ManifestRequests >= before + 2); // keeps looking
-        _server.Manifest = null; // offline again: the downloaded update stays
+        _server.Manifest = null; // offline again: the known update stays
         await Task.Delay(200);
-        Assert.Equal(UpdateState.Ready, u.State);
+        Assert.Equal(UpdateState.Available, u.State);
+        Assert.Equal(0, _server.FileRequests);
     }
 
     [Fact]
@@ -181,7 +222,7 @@ public sealed class UpdateTests : IDisposable
         await Task.Delay(300);
         Assert.Equal(0, _server.ManifestRequests);
         u.Enabled = true;
-        await Until(() => u.State == UpdateState.Ready);
+        await Until(() => u.State == UpdateState.Available);
     }
 
     [Fact]

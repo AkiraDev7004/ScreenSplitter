@@ -6,7 +6,10 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using System.Net.Http;
+using System.Security.Cryptography;
 using ScreenSplitter.Core.Layouts;
+using ScreenSplitter.Core.Updates;
 using ScreenSplitter.Desktop;
 using ScreenSplitter.Desktop.Platform;
 using ScreenSplitter.Desktop.Views;
@@ -142,6 +145,44 @@ public sealed class WindowTests : IDisposable
         b.Crash("abgestürzt");
         Dispatcher.UIThread.RunJobs();
         Assert.False(LayoutStore.LoadSettings().LayoutActive);
+    });
+
+    private sealed class NewVersion(byte[] manifest) : HttpMessageHandler
+    {
+        public int Downloads;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (!request.RequestUri!.ToString().EndsWith("/update.json")) { Downloads++; throw new HttpRequestException("offline"); }
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(manifest) });
+        }
+    }
+
+    [Fact]
+    public Task NewVersion_IsOnlyAnnounced_AndLoadedAfterTheClick() => Run(async (w, _) =>
+    {
+        using var key = RSA.Create(2048);
+        var server = new NewVersion(new UpdateManifest(UpdateManifest.ProductName, "9.0.0", new[] { new UpdateFile("test", "ScreenSplitter-9.tar.gz", 10, new string('A', 64)) }).Sign(key));
+        using var updater = new Updater(server) { CurrentVersion = new Version(1, 0, 0), Platform = "test", CanInstall = true, Folder = Path.Combine(_data, "u"), PublicKey = Convert.ToBase64String(key.ExportRSAPublicKey()) };
+        w.AttachUpdates(updater, () => { });
+        await updater.CheckNowAsync();
+        Dispatcher.UIThread.RunJobs();
+        var message = w.UpdateMessage;
+        Assert.NotNull(message);
+        Assert.Equal("Jetzt aktualisieren", message.Start.Content);
+        Assert.Equal(0, server.Downloads);
+
+        message.Start.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        for (int i = 0; i < 100 && updater.DownloadError == null; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); }
+        Assert.Equal(1, server.Downloads);
+        Assert.NotNull(updater.DownloadError);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(message.Start.IsEnabled); // can be tried again
+
+        // "Später": the message is gone and does not come back by itself.
+        message.Later.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        await updater.CheckNowAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(w.UpdateMessage);
     });
 
     /// <summary>Also writes the README screenshot if SCREENSPLITTER_SCREENSHOT is set.</summary>

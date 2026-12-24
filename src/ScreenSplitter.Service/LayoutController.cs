@@ -197,8 +197,25 @@ internal sealed class LayoutController : IDisposable
         Settings.StartWithWindows = settings.StartWithWindows;
         Settings.GridSize = Math.Clamp(settings.GridSize, 0, 1000);
         Settings.CheckForUpdates = settings.CheckForUpdates;
+        bool lockChanged = Settings.LockCursorInGames != settings.LockCursorInGames;
+        Settings.LockCursorInGames = settings.LockCursorInGames;
         SaveSettings();
+        if (lockChanged) UpdatePlanOption();
         return BuildStatus();
+    }
+
+    private string LockCursorLine => "lockcursor " + (Settings.LockCursorInGames ? "1" : "0");
+
+    /// <summary>The running compositor reads the changed file within a second.</summary>
+    private void UpdatePlanOption()
+    {
+        try
+        {
+            if (!File.Exists(ServicePaths.PlanFile)) return;
+            var lines = File.ReadAllLines(ServicePaths.PlanFile).Where(l => !l.StartsWith("lockcursor", StringComparison.Ordinal)).Append(LockCursorLine);
+            File.WriteAllLines(ServicePaths.PlanFile, lines, new UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Changing the plan failed: " + ex.Message); }
     }
 
     /// <summary>
@@ -332,6 +349,7 @@ internal sealed class LayoutController : IDisposable
         var plan = new StringBuilder();
         plan.AppendLine("version 1");
         plan.AppendLine("target " + layout.Target.DevicePath);
+        plan.AppendLine(LockCursorLine);
         for (int i = 0; i < layout.Monitors.Count; i++)
         {
             var m = layout.Monitors[i];

@@ -4,6 +4,32 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] – 2026-12-24
+
+### Added
+- **The mouse stays in the game**: while a game is in front, the pointer cannot leave it. Fullscreen games
+  hold it the whole time, games in a window while the pointer is hidden (looking around). Alt+Tab releases
+  it at once. Games are recognized by the list Windows itself keeps, by well-known game folders and engines.
+  Can be switched off in the settings ("Maus in Spielen festhalten").
+
+### Changed
+- Updates: the program only says that there is a new version, in a small window with a button. Nothing is
+  downloaded before the click on "Jetzt aktualisieren"; then it loads (with progress) and installs. The
+  message never takes the focus and waits until a fullscreen game or video has ended.
+
+### Fixed
+- A fullscreen video could be stretched across all monitors and could not be closed. A window that got onto the
+  hidden physical display was moved back without a new size and therefore still belonged to that display for
+  Windows; the browser went back there, once per second. Windows now always get the size of their monitor.
+- Windows that were brought back were restored and maximized again, which showed the animation of Windows over and
+  over and took the focus away from other programs. They are now moved without any animation or activation, and
+  return to the monitor on which they were last.
+- A mouse area set by a game that stuck out by a few pixels was replaced by the whole desktop.
+
+### Tests
+- Every change is now also tried out with a real layout on a Windows build server: fullscreen, minimized and
+  maximized windows and a fast mouse in games.
+
 ## [1.2.1] – 2026-12-24
 
 ### Changed

@@ -26,6 +26,7 @@ namespace ss
     {
         std::wstring TargetDevicePath;
         std::vector<PlanMonitor> Monitors;
+        bool LockCursor = true;      // hold the pointer in games
 
         bool Load(const std::wstring& path, std::wstring& error);
         const PlanMonitor* PrimaryMonitor() const;

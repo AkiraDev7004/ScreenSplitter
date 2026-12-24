@@ -24,4 +24,44 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public Rect Monitor, Work; public uint Flags; }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLongW(IntPtr hWnd, int index);
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfoW(IntPtr monitor, ref MonitorInfo info);
+
+    /// <summary>
+    /// True if the user is in a game or a fullscreen video. SHQueryUserNotificationState is
+    /// no help: the picture of the split display itself counts as a fullscreen program there.
+    /// </summary>
+    public static bool IsFullscreenProgramActive()
+    {
+        IntPtr window = GetForegroundWindow();
+        if (window == IntPtr.Zero || !GetWindowRect(window, out var r)) return false;
+        GetWindowThreadProcessId(window, out uint process);
+        GetWindowThreadProcessId(GetShellWindow(), out uint shell);
+        const int GWL_STYLE = -16, WS_CAPTION = 0x00C00000;
+        if (process == shell || (GetWindowLongW(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) return false; // desktop, normal or maximized window
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return GetMonitorInfoW(MonitorFromWindow(window, 2), ref info) &&
+               r.Left <= info.Monitor.Left && r.Top <= info.Monitor.Top && r.Right >= info.Monitor.Right && r.Bottom >= info.Monitor.Bottom;
+    }
 }

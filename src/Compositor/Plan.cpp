@@ -51,6 +51,12 @@ namespace ss
                 std::getline(in >> std::ws, rest);
                 TargetDevicePath = Utf8ToWide(rest);
             }
+            else if (key == "lockcursor")
+            {
+                int on = 1;
+                in >> on;
+                LockCursor = on != 0;
+            }
             else if (key == "monitor")
             {
                 PlanMonitor m;

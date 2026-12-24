@@ -38,6 +38,10 @@ public sealed class MainWindow : Window
     private readonly Button _updateButton = new() { Content = "Jetzt suchen" };
     private Updater? _updater;
     private Action? _quit;
+    private Version? _announced;
+
+    /// <summary>The message about a new version while it is open.</summary>
+    public UpdateWindow? UpdateMessage { get; private set; }
     private readonly TextBlock _title = new() { Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 2, 0, 0) };
     private readonly TextBlock _status = new() { Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _state = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -308,28 +312,42 @@ public sealed class MainWindow : Window
         _updateText.Text = UpdateTexts.Status(_updater);
         _updateButton.Content = UpdateTexts.Button(_updater);
         _updateButton.IsEnabled = _updater.State is not (UpdateState.Checking or UpdateState.Downloading);
-        if (UpdateTexts.HasUpdate(_updater)) SetStatus($"ScreenSplitter {_updater.NewVersion} ist da. Links unter „Einstellungen“ kannst du aktualisieren.");
+        UpdateMessage?.Refresh(null);
+        if (!UpdateTexts.HasUpdate(_updater) || _announced == _updater.NewVersion) return;
+        _announced = _updater.NewVersion; // once per version, then only the button and the menu
+        ShowUpdateMessage();
     }
 
-    /// <summary>Searches, installs or opens the download page, whatever fits the current state.</summary>
+    private void ShowUpdateMessage()
+    {
+        if (_updater == null || UpdateMessage != null) return;
+        UpdateMessage = new UpdateWindow(_updater, ActOnUpdateAsync);
+        UpdateMessage.Closed += (_, _) => UpdateMessage = null;
+        UpdateMessage.Show();
+    }
+
+    /// <summary>Button: updates, opens the download page or searches, whatever fits the current state.</summary>
     public async Task ActOnUpdateAsync()
     {
         if (_updater == null) return;
         try
         {
-            if (_updater.State == UpdateState.Available) { UpdateInstaller.OpenReleasePage(); return; }
-            if (_updater.State != UpdateState.Ready) { await _updater.CheckNowAsync(); return; }
+            if (_updater.State == UpdateState.Downloading) return;
+            if (!UpdateTexts.HasUpdate(_updater)) { await _updater.CheckNowAsync(); return; }
+            if (!_updater.CanDownload) { UpdateInstaller.OpenReleasePage(); UpdateMessage?.Close(); return; }
 
+            ShowUpdateMessage(); // with the progress
+            if (!await _updater.DownloadAsync()) return; // the window says why
             using var package = _updater.OpenVerified();
-            if (package == null) { SetStatus("Die Update-Datei ist beschädigt und wird neu geladen.", true); _ = _updater.CheckNowAsync(); return; }
-            SetStatus("Update wird installiert, ScreenSplitter startet gleich neu …");
+            if (package == null) return;
+            UpdateMessage?.Refresh("Das Update wird installiert, ScreenSplitter startet gleich neu …");
             await Task.Run(() => UpdateInstaller.StartInstallation(package, _updater.Folder).Dispose());
             _quit?.Invoke();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             Log.Error("Update failed", ex);
-            SetStatus("Das Update konnte nicht installiert werden: " + ex.Message, true);
+            UpdateMessage?.Refresh("Das Update konnte nicht installiert werden: " + ex.Message);
         }
     }
 

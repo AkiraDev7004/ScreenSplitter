@@ -48,6 +48,9 @@ jobs:
           old="$(curl -fsSL "https://github.com/${{ github.repository }}/releases/latest/download/SHA256SUMS.txt" | tr -d '\r' | grep -o 'ScreenSplitter-Setup-.*\.exe')"
           curl -fsSL -o "$RUNNER_TEMP/$old" "https://github.com/${{ github.repository }}/releases/latest/download/$old"
           powershell -NoProfile -ExecutionPolicy Bypass -File installer/Test-Update.ps1 -Setup "$setup" -Previous "$(cygpath -w "$RUNNER_TEMP/$old")" 2>&1 | tee -a windows.txt
+      - name: Windows and mouse with a real layout
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/CompositorTests/Test-Layout.ps1 -TestProgram "$(cygpath -w "$PWD/bin/x64/Release/CompositorTests.exe")" -Screenshot "$(cygpath -w "$PWD/windows-layout.png")" 2>&1 | tee -a windows.txt
       - uses: ./.github/actions/publish-log
         if: always() && github.event_name != 'pull_request'
         with: { name: "windows", files: "windows*", status: "${{ job.status }}" }

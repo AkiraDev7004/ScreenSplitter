@@ -15,18 +15,18 @@ public enum UpdateState
     Idle,
     Checking,
     UpToDate,
-    /// <summary>A newer version exists, but this copy cannot install it by itself.</summary>
+    /// <summary>A newer version exists. Nothing is loaded until the user wants it.</summary>
     Available,
     Downloading,
-    /// <summary>Downloaded and verified, waits for the user.</summary>
+    /// <summary>Downloaded and verified, can be installed.</summary>
     Ready,
-    /// <summary>Offline or a damaged download; tried again soon.</summary>
+    /// <summary>The check failed (offline); tried again soon.</summary>
     Failed,
 }
 
 /// <summary>
-/// Checks, downloads and verifies updates in the background. It never installs anything:
-/// that removes the virtual monitors for a moment, so the user decides when.
+/// Looks for updates in the background and only reports them. The download starts with
+/// <see cref="DownloadAsync()"/>, when the user has clicked on "update".
 /// </summary>
 public sealed class Updater : IDisposable
 {
@@ -56,7 +56,7 @@ public sealed class Updater : IDisposable
     /// <summary>Per user and not in ProgramData, so other users cannot touch the files.</summary>
     public string Folder { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "ScreenSplitter", "Updates");
-    /// <summary>False: only report new versions (portable copy, macOS).</summary>
+    /// <summary>False: this copy cannot update itself (portable copy, macOS), the user gets the download page.</summary>
     public bool CanInstall { get; init; }
 
     // ----- state
@@ -64,9 +64,14 @@ public sealed class Updater : IDisposable
     public Version? NewVersion { get; private set; }
     /// <summary>Verified file for this system while <see cref="State"/> is <see cref="UpdateState.Ready"/>.</summary>
     public string? ReadyFile { get; private set; }
+    /// <summary>Progress of the download in percent.</summary>
+    public int Percent { get; private set; }
+    /// <summary>Why the last download did not work, null if it did or none was tried.</summary>
+    public string? DownloadError { get; private set; }
+    private UpdateManifest? _manifest;
     private UpdateFile? _file;
 
-    /// <summary>Raised on a background thread after every change of <see cref="State"/>.</summary>
+    /// <summary>Raised on a background thread after every change of <see cref="State"/> or <see cref="Percent"/>.</summary>
     public event Action? Changed;
 
     /// <summary>Automatic checks on or off. <see cref="CheckNowAsync"/> works in both cases.</summary>
@@ -100,40 +105,85 @@ public sealed class Updater : IDisposable
         });
     }
 
-    /// <summary>One complete check including the download. Never throws.</summary>
+    private bool KnowsUpdate => State is UpdateState.Available or UpdateState.Ready;
+
+    /// <summary>Looks for a newer version. Loads only the small update.json. Never throws.</summary>
     public async Task CheckNowAsync()
     {
-        try { await _lock.WaitAsync(_stop.Token); }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { return; }
+        if (!await EnterAsync()) return;
         try
         {
-            if (State != UpdateState.Ready) Set(UpdateState.Checking);
+            if (!KnowsUpdate) Set(UpdateState.Checking); // a known update stays visible meanwhile
             var manifest = UpdateManifest.Parse(await GetManifestAsync(), PublicKey);
             var version = manifest.ParsedVersion;
-            if (version <= UpdateManifest.Normalize(CurrentVersion)) { ReadyFile = null; NewVersion = null; Set(UpdateState.UpToDate); return; }
+            if (version <= UpdateManifest.Normalize(CurrentVersion))
+            {
+                _manifest = null; _file = null; ReadyFile = null; NewVersion = null;
+                Set(UpdateState.UpToDate);
+                return;
+            }
+            if (KnowsUpdate && NewVersion == version && (State != UpdateState.Ready || File.Exists(ReadyFile))) return;
 
-            var file = manifest.FileFor(Platform);
-            if (State == UpdateState.Ready && NewVersion == version && File.Exists(ReadyFile)) return;
+            _manifest = manifest;
+            _file = manifest.FileFor(Platform);
             ReadyFile = null;
+            DownloadError = null;
             NewVersion = version;
-            if (!CanInstall || file == null) { Set(UpdateState.Available); return; }
-
-            Set(UpdateState.Downloading);
-            string path = await DownloadAsync(manifest, file);
-            _file = file;
-            ReadyFile = path;
-            Set(UpdateState.Ready);
+            Set(UpdateState.Available);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception ex)
         {
             Log.Warn("Update check failed: " + ex.Message);
-            // An update that is already downloaded stays available while offline.
-            if (State != UpdateState.Ready || !File.Exists(ReadyFile)) Set(UpdateState.Failed);
+            if (!KnowsUpdate) Set(UpdateState.Failed); // an update that is already known stays while offline
         }
-        catch (Exception ex) { Log.Error("Update check failed", ex); Set(UpdateState.Failed); }
-        finally { _lock.Release(); }
+        finally { Leave(); }
     }
+
+    /// <summary>True if this copy can load and install the new version by itself.</summary>
+    public bool CanDownload => CanInstall && _file != null;
+
+    /// <summary>
+    /// Loads and verifies the new version after the user asked for it. True if it is ready to be
+    /// installed; otherwise <see cref="DownloadError"/> says why and the user can try again.
+    /// </summary>
+    public async Task<bool> DownloadAsync()
+    {
+        if (!await EnterAsync()) return false;
+        try
+        {
+            if (State == UpdateState.Ready && File.Exists(ReadyFile)) return true;
+            if (State is not (UpdateState.Available or UpdateState.Ready) || !CanInstall || _manifest is not { } manifest || _file is not { } file) return false;
+            Percent = 0;
+            DownloadError = null;
+            Set(UpdateState.Downloading);
+            ReadyFile = await DownloadAsync(manifest, file);
+            Set(UpdateState.Ready);
+            return true;
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { return false; }
+        catch (Exception ex)
+        {
+            Log.Warn("Update download failed: " + ex.Message);
+            DownloadError = ex switch
+            {
+                InvalidDataException => "Die geladene Datei ist beschädigt.",
+                IOException or UnauthorizedAccessException when ex.InnerException == null => "Die Datei konnte nicht gespeichert werden.",
+                _ => "Die Verbindung zu GitHub ist abgebrochen.",
+            };
+            Set(UpdateState.Available);
+            return false;
+        }
+        finally { Leave(); }
+    }
+
+    private async Task<bool> EnterAsync()
+    {
+        try { await _lock.WaitAsync(_stop.Token); return true; }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { return false; }
+    }
+
+    private void Leave() => _lock.Release();
 
     /// <summary>
     /// Verifies the downloaded file again and keeps it open, so that nobody can replace it
@@ -153,7 +203,8 @@ public sealed class Updater : IDisposable
         catch (UnauthorizedAccessException ex) { Log.Warn("The downloaded update is not readable: " + ex.Message); }
         stream?.Dispose();
         ReadyFile = null;
-        Set(UpdateState.Failed);
+        DownloadError = "Die geladene Datei ist beschädigt.";
+        Set(UpdateState.Available);
         return null;
     }
 
@@ -208,6 +259,8 @@ public sealed class Updater : IDisposable
                     if (total > file.Size) throw new InvalidDataException("The download is larger than announced.");
                     hash.AppendData(chunk, 0, n);
                     await target.WriteAsync(chunk.AsMemory(0, n), stall.Token);
+                    int percent = (int)(total * 100 / Math.Max(1, file.Size));
+                    if (percent != Percent) { Percent = percent; Changed?.Invoke(); }
                 }
             }
             if (total != file.Size) throw new InvalidDataException("The download is incomplete.");

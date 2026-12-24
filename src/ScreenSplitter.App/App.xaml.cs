@@ -29,7 +29,6 @@ public partial class App : Application
     private bool _trayHintShown;
     private readonly ServiceConnection _service = new();
     private UpdateController? _updates;
-    private bool _balloonIsUpdate;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -66,7 +65,7 @@ public partial class App : Application
         RegisterEmergencyHotkey();
 
         _window = new MainWindow(_service);
-        _updates = new UpdateController(text => { ShowBalloon(text); _balloonIsUpdate = true; });
+        _updates = new UpdateController();
         _updates.Updater.Enabled = LayoutStore.LoadSettings().CheckForUpdates;
         _window.AttachUpdates(_updates);
 
@@ -84,7 +83,7 @@ public partial class App : Application
                 try
                 {
                     await Task.Delay(1500);
-                    _window.RunRenderTest(output, documentation: e.Args.Any(a => a.Equals("--docs", StringComparison.OrdinalIgnoreCase)));
+                    _window.RunRenderTest(output, _updates, documentation: e.Args.Any(a => a.Equals("--docs", StringComparison.OrdinalIgnoreCase)));
                 }
                 catch (Exception ex)
                 {
@@ -139,7 +138,6 @@ public partial class App : Application
     {
         if (_trayHintShown || _tray == null) return;
         _trayHintShown = true;
-        _balloonIsUpdate = false;
         _tray.ShowBalloonTip(4000, "ScreenSplitter läuft weiter",
             "Das Programm ist im Infobereich der Taskleiste. Rechtsklick auf das Symbol für das Menü.", Forms.ToolTipIcon.Info);
     }
@@ -166,7 +164,6 @@ public partial class App : Application
             ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
         _tray.DoubleClick += (_, _) => ShowMainWindow();
-        _tray.BalloonTipClicked += (_, _) => { if (_balloonIsUpdate && _updates != null) _ = _updates.ActAsync(null); };
         _tray.ContextMenuStrip.Opening += async (_, _) => await RebuildTrayMenuAsync();
         _ = RebuildTrayMenuAsync();
     }
@@ -235,15 +232,13 @@ public partial class App : Application
         menu.Items.Add(new Forms.ToolStripSeparator());
         if (_updates is { } updates && UpdateTexts.HasUpdate(updates.Updater))
         {
-            string text = updates.Updater.State == UpdateState.Ready ? "Update auf {0} installieren …" : "Update auf {0} herunterladen …";
-            menu.Items.Add(string.Format(text, updates.Updater.NewVersion), null, (_, _) => Dispatcher.BeginInvoke(() => updates.ActAsync(null)));
+            menu.Items.Add($"Auf Version {updates.Updater.NewVersion} aktualisieren …", null, (_, _) => Dispatcher.BeginInvoke(updates.ActAsync));
         }
         menu.Items.Add("Beenden", null, (_, _) => Dispatcher.BeginInvoke(ExitApplication));
     }
 
     private void ShowBalloon(string text, Forms.ToolTipIcon icon = Forms.ToolTipIcon.Info)
     {
-        _balloonIsUpdate = false;
         _tray?.ShowBalloonTip(4000, "ScreenSplitter", text, icon);
     }
 

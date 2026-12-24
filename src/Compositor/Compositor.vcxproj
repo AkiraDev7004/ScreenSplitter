@@ -58,10 +58,14 @@
     <ClInclude Include="Plan.h" />
     <ClInclude Include="Topology.h" />
     <ClInclude Include="Renderer.h" />
+    <ClInclude Include="Placement.h" />
+    <ClInclude Include="Guards.h" />
     <ClCompile Include="Common.cpp" />
     <ClCompile Include="Plan.cpp" />
     <ClCompile Include="Topology.cpp" />
     <ClCompile Include="Renderer.cpp" />
+    <ClCompile Include="Placement.cpp" />
+    <ClCompile Include="Guards.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -80,7 +80,7 @@ public sealed class App : Application
         open.Click += (_, _) => ShowWindow();
         _toggle = new NativeMenuItem("Layout aktivieren");
         _toggle.Click += async (_, _) => { if (_window != null) await _window.ToggleAsync(); };
-        _updateItem = new NativeMenuItem("Update herunterladen …") { IsVisible = false };
+        _updateItem = new NativeMenuItem("Aktualisieren …") { IsVisible = false };
         _updateItem.Click += async (_, _) => { if (_window != null) await _window.ActOnUpdateAsync(); };
         var quit = new NativeMenuItem("ScreenSplitter beenden");
         quit.Click += (_, _) => desktop.Shutdown();
@@ -99,6 +99,6 @@ public sealed class App : Application
         if (_toggle != null && _backend != null) _toggle.Header = _backend.IsActive ? "Layout deaktivieren" : "Layout aktivieren";
         if (_updateItem == null || _updater == null) return;
         _updateItem.IsVisible = UpdateTexts.HasUpdate(_updater);
-        _updateItem.Header = $"Update auf {_updater.NewVersion} {(_updater.State == UpdateState.Ready ? "installieren" : "herunterladen")} …";
+        _updateItem.Header = $"Auf Version {_updater.NewVersion} aktualisieren …";
     }
 }

@@ -1,0 +1,351 @@
+// ============================================================================
+//  ScreenSplitter compositor tests
+//  Copyright (c) 2026 ScreenSplitter contributors. MIT License.
+//
+//    (no argument)      calculations only, harmless, runs with every build
+//    --live <copy.exe>  opens windows and moves the mouse while a layout is active.
+//                       For build servers and test machines, never on a PC in use.
+//    --window           helper of --live: one normal window of a program that is no game
+// ============================================================================
+#include "Placement.h"
+#include <cstdio>
+#include <functional>
+#include <string>
+
+using namespace ss;
+
+namespace
+{
+    int g_failed = 0;
+
+    void Expect(bool ok, const char* what)
+    {
+        printf("%s %s\n", ok ? "ok  " : "FAIL", what);
+        fflush(stdout);
+        if (!ok) ++g_failed;
+    }
+
+    bool Same(const RECT& r, LONG left, LONG top, LONG right, LONG bottom)
+    {
+        return r.left == left && r.top == top && r.right == right && r.bottom == bottom;
+    }
+
+    // The layout of the bug report: the physical 4K display lies below the virtual monitors.
+    ActiveLayout ReportedLayout()
+    {
+        ActiveLayout l;
+        l.TargetDesktopRect = RECT{ -1000, 1320, 2840, 3480 };
+        for (const RECT& r : { RECT{ 0, 0, 1760, 1320 }, RECT{ 0, -840, 1760, 0 }, RECT{ -1000, -840, 0, 1320 }, RECT{ 1760, -840, 2840, 1320 } })
+        {
+            ActiveMonitor m;
+            m.DesktopRect = r;
+            m.Plan.Primary = l.Monitors.empty();
+            l.Monitors.push_back(m);
+        }
+        return l;
+    }
+
+    void TestCalculations()
+    {
+        const ActiveLayout l = ReportedLayout();
+        const RECT target = l.TargetDesktopRect;
+        const RECT primary = l.Monitors[0].DesktopRect;
+        const RECT primaryWork{ 0, 0, 1760, 1272 };
+
+        // ---- what went wrong: moved without a new size, the video covered everything
+        const RECT moved{ 0, 0, 3840, 2160 };
+        Expect(IsOnTarget(l, moved), "a 4K window at (0,0) still belongs to the physical display");
+        Expect(IsStretched(l, moved), "a 4K window at (0,0) is stretched across the monitors");
+        Expect(IsOnTarget(l, target), "a fullscreen window on the physical display is found");
+
+        const RECT video = PlaceWindow(target, WindowKind::Fullscreen, target, primary, primaryWork);
+        Expect(Same(video, 0, 0, 1760, 1320), "a fullscreen video fills exactly one monitor");
+        Expect(!IsOnTarget(l, video) && !IsStretched(l, video) && BestMonitor(l, video) == 0, "it then stays on this monitor");
+
+        for (const auto& m : l.Monitors)
+            Expect(!IsOnTarget(l, m.DesktopRect) && !IsStretched(l, m.DesktopRect), "a fullscreen window on a virtual monitor is left alone");
+
+        // ---- maximized and normal windows
+        const RECT maximized = PlaceWindow(RECT{ -1008, 1312, 2848, 3440 }, WindowKind::Maximized, RECT{ -1000, 1320, 2840, 3432 }, primary, primaryWork);
+        Expect(Same(maximized, -8, -8, 1768, 1280), "a maximized window keeps its frame outside of the work area");
+        Expect(!IsOnTarget(l, maximized), "a maximized window leaves the physical display");
+        for (const RECT& w : { RECT{ -900, 1400, 100, 2000 }, RECT{ -1000, 1320, 2840, 3400 }, RECT{ 2700, 3300, 3700, 4300 }, RECT{ -1500, 1400, -500, 2000 } })
+        {
+            const RECT r = PlaceWindow(w, WindowKind::Normal, target, primary, primaryWork);
+            Expect(Contains(primaryWork, r) && Area(r) > 0 && !IsOnTarget(l, r), "a normal window fits into its new monitor");
+        }
+        Expect(Same(PlaceWindow(RECT{ -900, 1400, 100, 2000 }, WindowKind::Normal, target, primary, primaryWork), 100, 80, 1100, 680), "position and size are kept if possible");
+
+        // ---- pointer
+        const RECT box = VirtualBounds(l);
+        Expect(Same(box, -1000, -840, 2840, 1320), "bounds of all virtual monitors");
+        const RECT everything{ -1000, -840, 2840, 3480 };
+        Expect(Same(LimitClip(everything, box), -1000, -840, 2840, 1320), "without a game the pointer may go to all virtual monitors");
+        Expect(Same(LimitClip(everything, primary), 0, 0, 1760, 1320), "in a game the pointer stays on its monitor");
+        Expect(Same(LimitClip(box, primary), 0, 0, 1760, 1320), "our own large rectangle becomes the one of the game");
+        const RECT game{ 200, 100, 1000, 700 };
+        Expect(EqualRect(&game, &(const RECT&)LimitClip(game, box)) != 0, "a smaller rectangle set by a game stays");
+        Expect(Same(LimitClip(RECT{ 0, 0, 1760, 1328 }, box), 0, 0, 1760, 1320), "a game rectangle that sticks out is cut, not replaced");
+        Expect(Same(LimitClip(RECT{ 880, 660, 881, 661 }, primary), 880, 660, 881, 661), "a pointer held on one point stays there");
+    }
+
+    // ------------------------------------------------------------------- live
+    struct TestWindow
+    {
+        HWND Hwnd = nullptr;
+        bool Sticky = false;     // behaves like a browser in fullscreen
+        bool HidePointer = false;
+        int Moves = 0;
+        int Restores = 0;
+        int Activations = 0;
+    } g_window;
+
+    RECT MonitorRect(HWND hwnd)
+    {
+        MONITORINFO mi{ sizeof(mi) };
+        GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
+        return mi.rcMonitor;
+    }
+
+    LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+    {
+        switch (msg)
+        {
+        case WM_SETCURSOR:
+            SetCursor(g_window.HidePointer ? nullptr : LoadCursorW(nullptr, IDC_ARROW));
+            return TRUE;
+        case WM_WINDOWPOSCHANGED:
+            ++g_window.Moves;
+            if (g_window.Sticky) PostMessageW(hwnd, WM_APP, 0, 0);
+            break;
+        case WM_APP:
+        {
+            // Browsers fill the monitor to which the window belongs for Windows.
+            RECT now{};
+            GetWindowRect(hwnd, &now);
+            const RECT want = MonitorRect(hwnd);
+            if (g_window.Sticky && !EqualRect(&now, &want))
+                SetWindowPos(hwnd, nullptr, want.left, want.top, want.right - want.left, want.bottom - want.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            return 0;
+        }
+        case WM_SIZE:
+            if (wp == SIZE_RESTORED) ++g_window.Restores;
+            break;
+        case WM_ACTIVATE:
+            if (LOWORD(wp) != WA_INACTIVE) ++g_window.Activations;
+            break;
+        case WM_CLOSE:
+            PostQuitMessage(0);
+            return 0;
+        }
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+
+    void Pump(DWORD ms, const std::function<bool()>& until = nullptr)
+    {
+        const ULONGLONG end = GetTickCount64() + ms;
+        do
+        {
+            MSG msg;
+            while (GetTickCount64() < end && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+            if (until && until()) return;
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
+        } while (GetTickCount64() < end);
+    }
+
+    HWND Open(DWORD style, const RECT& r, const wchar_t* title)
+    {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = Proc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
+        wc.lpszClassName = L"ScreenSplitterTestWindow";
+        RegisterClassW(&wc);
+        g_window = {};
+        g_window.Hwnd = CreateWindowExW(0, wc.lpszClassName, title, style | WS_VISIBLE, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                                        nullptr, nullptr, wc.hInstance, nullptr);
+        SetForegroundWindow(g_window.Hwnd);
+        Pump(50);
+        return g_window.Hwnd;
+    }
+
+    void Close()
+    {
+        DestroyWindow(g_window.Hwnd);
+        Pump(50);
+    }
+
+    POINT Pointer() { POINT p{}; GetCursorPos(&p); return p; }
+
+    void PutPointer(const RECT& r) { SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2); Pump(30); }
+
+    // Fast movement of a real mouse.
+    void Flick(LONG dx, LONG dy)
+    {
+        for (int i = 0; i < 30; ++i)
+        {
+            INPUT in{};
+            in.type = INPUT_MOUSE;
+            in.mi.dwFlags = MOUSEEVENTF_MOVE;
+            in.mi.dx = dx;
+            in.mi.dy = dy;
+            SendInput(1, &in, sizeof(in));
+            Pump(8);
+        }
+    }
+
+    bool StaysInside(const RECT& r)
+    {
+        for (const POINT& d : { POINT{ 300, 0 }, POINT{ -300, 0 }, POINT{ 0, 300 }, POINT{ 0, -300 } })
+        {
+            PutPointer(r);
+            Flick(d.x, d.y);
+            const POINT p = Pointer();
+            if (!PtInRect(&r, p))
+            {
+                printf("     pointer escaped to (%ld,%ld)\n", p.x, p.y);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    int RunLive(const wchar_t* otherProgram)
+    {
+        HWND compositor = FindWindowW(L"ScreenSplitterCompositorWindow", nullptr);
+        RECT target{};
+        Expect(compositor && GetWindowRect(compositor, &target), "a layout is active");
+        if (g_failed) return 1;
+        std::vector<RECT> monitors;
+        struct Context { std::vector<RECT>* List; RECT Target; } ctx{ &monitors, target };
+        EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR, HDC, LPRECT r, LPARAM lp) -> BOOL
+        {
+            auto* c = reinterpret_cast<Context*>(lp);
+            if (!EqualRect(r, &c->Target)) c->List->push_back(*r);
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&ctx));
+        printf("     physical (%ld,%ld)-(%ld,%ld)\n", target.left, target.top, target.right, target.bottom);
+        for (const RECT& m : monitors) printf("     virtual  (%ld,%ld)-(%ld,%ld)\n", m.left, m.top, m.right, m.bottom);
+        Expect(monitors.size() >= 2, "there are at least two virtual monitors");
+        if (g_failed) return 1;
+        const RECT second = monitors[1];
+
+        auto isOneMonitor = [&](const RECT& r) { for (const RECT& m : monitors) if (EqualRect(&m, &r)) return true; return false; };
+        auto windowRect = [] { RECT r{}; GetWindowRect(g_window.Hwnd, &r); return r; };
+
+        // ---- 1. fullscreen video that lands on the physical display
+        Open(WS_POPUP, target, L"video");
+        g_window.Sticky = true;
+        Pump(2500);
+        Expect(isOneMonitor(windowRect()), "a fullscreen video fills one virtual monitor");
+        g_window.Moves = 0;
+        Pump(4000);
+        printf("     position changes in 4 s: %d\n", g_window.Moves);
+        Expect(g_window.Moves == 0, "and does not jump around afterwards");
+
+        // ---- 2. it returns to the monitor on which it was
+        SetWindowPos(g_window.Hwnd, nullptr, second.left, second.top, second.right - second.left, second.bottom - second.top, SWP_NOZORDER);
+        Pump(1500);
+        g_window.Sticky = false;
+        SetWindowPos(g_window.Hwnd, nullptr, target.left, target.top, target.right - target.left, target.bottom - target.top, SWP_NOZORDER);
+        Pump(1500);
+        const RECT back = windowRect();
+        Expect(EqualRect(&back, &second) != 0, "a window goes back to the monitor on which it was last");
+
+        // ---- 3. minimize and restore
+        ShowWindow(g_window.Hwnd, SW_MINIMIZE);
+        Pump(2500);
+        Expect(IsIconic(g_window.Hwnd) != 0, "a minimized video stays minimized");
+        ShowWindow(g_window.Hwnd, SW_RESTORE);
+        Pump(1500);
+        Expect(isOneMonitor(windowRect()), "a restored video fills one virtual monitor");
+        Close();
+
+        // ---- 4. maximized window: no restore animation, no stolen focus
+        Open(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, RECT{ target.left + 50, target.top + 50, target.left + 450, target.top + 350 }, L"maximized");
+        g_window.Restores = g_window.Activations = 0;
+        Pump(2500);
+        RECT r = windowRect();
+        POINT center{ (r.left + r.right) / 2, (r.top + r.bottom) / 2 };
+        Expect(!PtInRect(&target, center) && IsZoomed(g_window.Hwnd), "a maximized window moves and stays maximized");
+        Expect(g_window.Restores == 0 && g_window.Activations == 0, "without restoring or activating it");
+        Close();
+
+        // ---- 5. games. This program was started from a folder of games.
+        const RECT middle{ second.left + 60, second.top + 60, second.left + 60 + (second.right - second.left) / 2, second.top + 60 + (second.bottom - second.top) / 2 };
+        Open(WS_POPUP, second, L"game");
+        PutPointer(second);
+        INPUT click[2]{};
+        click[0].type = click[1].type = INPUT_MOUSE;
+        click[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+        click[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+        SendInput(2, click, sizeof(INPUT));
+        Pump(300);
+        Expect(GetForegroundWindow() == g_window.Hwnd, "the game has the focus");
+        Expect(StaysInside(second), "fullscreen game with a visible pointer: the pointer stays inside");
+        g_window.HidePointer = true;
+        Flick(1, 0);
+        Expect(StaysInside(second), "fullscreen game with a hidden pointer: the pointer stays inside");
+        ClipCursor(nullptr);
+        Pump(100);
+        Expect(StaysInside(second), "also after the game gave up its own rectangle");
+        Close();
+
+        Open(WS_POPUP, middle, L"windowed game");
+        PutPointer(middle);
+        SendInput(2, click, sizeof(INPUT));
+        g_window.HidePointer = true;
+        Flick(1, 0);
+        Expect(StaysInside(middle), "game in a window with a hidden pointer: the pointer stays inside");
+        g_window.HidePointer = false;
+        PutPointer(middle);
+        Flick(1, 0);
+        Expect(!StaysInside(middle), "with a visible pointer (menu) it can leave the window");
+
+        // ---- 6. the focus goes to another program
+        SetWindowPos(g_window.Hwnd, nullptr, second.left, second.top, second.right - second.left, second.bottom - second.top, SWP_NOZORDER);
+        Pump(300);
+        Expect(StaysInside(second), "the game is fullscreen again and holds the pointer");
+        std::wstring command = L"\"" + std::wstring(otherProgram) + L"\" --window";
+        STARTUPINFOW si{ sizeof(si) };
+        PROCESS_INFORMATION pi{};
+        AllowSetForegroundWindow(ASFW_ANY);
+        if (CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+        {
+            Pump(5000, [&] { DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid); return pid == pi.dwProcessId; });
+            Pump(300);
+            Expect(GetForegroundWindow() != g_window.Hwnd, "another program has the focus");
+            Expect(!StaysInside(second), "then the pointer is free at once");
+            TerminateProcess(pi.hProcess, 0);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+        else Expect(false, "start the second program");
+        PutPointer(second);
+        bool reached = false;
+        for (const POINT& d : { POINT{ 0, 300 }, POINT{ 300, 0 }, POINT{ 300, 300 }, POINT{ -300, 300 } })
+        {
+            PutPointer(second);
+            Flick(d.x, d.y);
+            reached |= PtInRect(&target, Pointer()) != 0;
+        }
+        Expect(!reached, "but it never reaches the physical display");
+        Close();
+        return g_failed ? 1 : 0;
+    }
+}
+
+int wmain(int argc, wchar_t** argv)
+{
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (argc >= 2 && _wcsicmp(argv[1], L"--window") == 0)
+    {
+        Open(WS_OVERLAPPEDWINDOW, RECT{ 20, 20, 320, 220 }, L"other program");
+        Pump(60000);
+        return 0;
+    }
+    if (argc >= 3 && _wcsicmp(argv[1], L"--live") == 0) RunLive(argv[2]);
+    else TestCalculations();
+    printf(g_failed ? "%d test(s) failed\n" : "all tests passed\n", g_failed);
+    return g_failed ? 1 : 0;
+}

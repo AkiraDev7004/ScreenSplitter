@@ -21,7 +21,7 @@
 
 ## 1. Installation
 
-1. `ScreenSplitter-Setup-1.2.1.exe` ausführen und die UAC-Abfrage bestätigen.
+1. `ScreenSplitter-Setup-1.3.0.exe` ausführen und die UAC-Abfrage bestätigen.
 2. Option **„Mit Windows starten“** angehakt lassen, wenn das Layout nach jedem PC-Start automatisch aktiv sein soll.
 3. Das Setup installiert:
    - das Programm nach `C:\Program Files\ScreenSplitter`,
@@ -135,15 +135,25 @@ Das Schließen des Fensters (X) minimiert ScreenSplitter in den Infobereich.
 - Nach der Anmeldung startet das **Tray-Icon**.
 - Wurde das Layout vor dem Herunterfahren deaktiviert, bleibt es auch nach dem Neustart aus.
 
+### Maus in Spielen
+
+Solange ein Spiel im Vordergrund ist, bleibt der Mauszeiger darin:
+
+- **Vollbild:** die ganze Zeit. Mit **Alt+Tab** oder der Windows-Taste kommst du heraus.
+- **Fenster:** nur, während das Spiel den Zeiger versteckt (Umsehen). Im Menü kannst du das Fenster normal verlassen.
+
+Abschalten: **Einstellungen › Maus in Spielen festhalten**. Die Änderung gilt sofort.
+
 ### Updates
 
-ScreenSplitter sucht beim Start und danach alle 30 Minuten nach einer neuen Version und lädt sie im Hintergrund.
-Ist sie bereit, erscheint eine Meldung. Ein Klick darauf (oder auf **Update auf … installieren** im Tray-Menü bzw.
-**Jetzt installieren** im Editor) startet die Installation:
+ScreenSplitter sucht beim Start und danach alle 30 Minuten nach einer neuen Version. Gibt es eine, erscheint unten rechts
+ein kleines Fenster mit den Knöpfen **Jetzt aktualisieren** und **Später**. In Spielen und Vollbild-Videos wartet es, bis du
+fertig bist. Erst nach dem Klick auf **Jetzt aktualisieren** wird die neue Version geladen und installiert:
 
-- Von allein wird nie installiert, denn die geteilten Monitore gehen dabei für etwa eine halbe Minute aus.
+- Von allein wird nie etwas geladen oder installiert, denn die geteilten Monitore gehen dabei für etwa eine halbe Minute aus.
 - Windows fragt einmal nach Administratorrechten.
 - Danach kommen Tray-Icon und Layout von selbst zurück.
+- Nach **Später** erreichst du das Update weiter über das Tray-Menü oder links im Editor unter *Einstellungen*.
 
 Jedes Update ist signiert. Eine veränderte oder unvollständige Datei wird nicht installiert. Abschalten:
 **Einstellungen › Automatisch nach Updates suchen**. Übertragen wird dabei nichts außer der Anfrage an GitHub.
@@ -198,6 +208,8 @@ Letzter Ausweg: Abgesicherter Modus oder in einer Admin-Konsole `sc stop ScreenS
 | `sstool status`: „Rendering: software“ | GPU-Treiber verweigert das Grafikgerät im Treiberprozess; ScreenSplitter nutzt automatisch den Software-Renderer. Funktioniert, kostet etwas CPU. GPU-Treiber aktualisieren hilft ggf. |
 | Geschützte Videos schwarz | DRM-Inhalte lassen sich nicht übertragen (Windows-Einschränkung) |
 | Mauszeiger springt | der Zeiger wird aus dem verdeckten physischen Bereich ferngehalten – Monitore so anordnen, dass sie sich berühren |
+| Mauszeiger verlässt ein Spiel | im Log `C:\ProgramData\ScreenSplitter\Logs\Compositor.log` nach „Pointer stays in“ suchen; fehlt das Spiel dort, bitte mit Namen melden |
+| Firefox zeigt im Vollbild wieder „… ist jetzt im Vollbildmodus“, wenn du anderswo ein Fenster minimierst | das macht Firefox selbst: Windows aktiviert nach dem Minimieren das nächste Fenster. Abschalten: `about:config` → `full-screen-api.warning.timeout` → `0` |
 | Layout nach Neustart nicht aktiv | „Mit Windows starten“ prüfen und Layout einmal übernehmen **und bestätigen** |
 
 **Logs:** `C:\ProgramData\ScreenSplitter\Logs\` – `Service.log`, `Compositor.log`, `App.log`.

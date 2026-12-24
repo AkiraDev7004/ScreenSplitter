@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         _suppressEvents = true;
         GridCombo.SelectedIndex = Math.Max(0, Array.IndexOf(GridSizes, settings.GridSize));
         AutostartCheck.IsChecked = settings.StartWithWindows;
+        LockCursorCheck.IsChecked = settings.LockCursorInGames;
         _suppressEvents = false;
         Canvas.GridSize = settings.GridSize;
 
@@ -466,6 +467,15 @@ public partial class MainWindow : Window
             : "Einstellung konnte nicht gespeichert werden (Dienst nicht erreichbar).", !ok);
     }
 
+    private async void LockCursor_Click(object sender, RoutedEventArgs e)
+    {
+        bool value = LockCursorCheck.IsChecked == true;
+        bool ok = await ((App)Application.Current).UpdateSettingsAsync(s => s.LockCursorInGames = value);
+        SetStatus(ok
+            ? (value ? "In Spielen bleibt die Maus im Spiel. Mit Alt+Tab kommst du heraus." : "Die Maus wird in Spielen nicht mehr festgehalten.")
+            : "Einstellung konnte nicht gespeichert werden (Dienst nicht erreichbar).", !ok);
+    }
+
     // ====================================================================== updates
     private UpdateController? _updates;
 
@@ -488,7 +498,7 @@ public partial class MainWindow : Window
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_updates != null) await _updates.ActAsync(this);
+        if (_updates != null) await _updates.ActAsync();
     }
 
     private async void UpdateCheck_Click(object sender, RoutedEventArgs e)
@@ -584,7 +594,7 @@ public partial class MainWindow : Window
     private static int Even(double v) => ((int)Math.Round(v)) & ~1;
 
     /// <summary>Automated smoke test: applies a preset, selects monitor 2 and renders the window to a PNG.</summary>
-    internal void RunRenderTest(string pngPath, bool documentation = false)
+    internal void RunRenderTest(string pngPath, UpdateController updates, bool documentation = false)
     {
         if (documentation)
         {
@@ -613,12 +623,23 @@ public partial class MainWindow : Window
         SideScroll.ScrollToEnd(); // settings and updates
         UpdateLayout();
         SaveContentAsPng(Path.ChangeExtension(pngPath, null) + "-settings.png");
+
+        var sample = new UpdateWindow(updates) { Left = -20000, Top = -20000 };
+        sample.TitleText.Text = "ScreenSplitter 9.9.9 ist da";
+        sample.DetailText.Text = "Du hast Version 1.0.0. Beim Aktualisieren sind die geteilten Monitore kurz aus und kommen danach von selbst zurück.";
+        sample.UpdateButton.Content = "Jetzt aktualisieren";
+        sample.Show();
+        sample.UpdateLayout();
+        SavePng(sample, Path.ChangeExtension(pngPath, null) + "-update.png");
+        sample.Close();
     }
 
-    private void SaveContentAsPng(string pngPath)
+    private void SaveContentAsPng(string pngPath) => SavePng(this, pngPath);
+
+    private static void SavePng(Window window, string pngPath)
     {
-        var dpi = VisualTreeHelper.GetDpi(this);
-        var root = (FrameworkElement)Content;
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var root = (FrameworkElement)window.Content;
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
             (int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY),
             dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);

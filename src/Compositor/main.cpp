@@ -16,9 +16,9 @@
 //    * arranges the virtual monitors with SetDisplayConfig exactly as drawn,
 //    * covers the physical display with a borderless topmost window and copies
 //      the frames of all virtual monitors (DXGI Desktop Duplication) into it,
-//    * keeps the mouse out of the physical display area,
-//    * moves windows that end up on the physical display to the primary
-//      virtual monitor,
+//    * keeps the mouse out of the physical display area and inside of games,
+//    * moves windows that end up on the physical display back to the virtual
+//      monitors (Guards.cpp),
 //    * follows desktop switches (Winlogon / UAC secure desktop / Default),
 //    * exits with ExitEmergency when Ctrl+Alt+Shift+F12 is pressed.
 // ============================================================================
@@ -26,6 +26,7 @@
 #include "Plan.h"
 #include "Topology.h"
 #include "Renderer.h"
+#include "Guards.h"
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <avrt.h>
@@ -126,110 +127,6 @@ namespace
         return hwnd;
     }
 
-    bool PointInRect(const RECT& r, POINT p) { return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom; }
-
-    // ------------------------------------------------------------ cursor guard
-    struct CursorGuard
-    {
-        POINT LastGood{};
-        bool HaveLastGood = false;
-        ULONGLONG LastClip = 0;
-
-        void Update(const ActiveLayout& layout)
-        {
-            if (layout.TargetIsOnlyPhysicalDisplay)
-            {
-                // Only the physical display + virtual monitors exist: confine the
-                // cursor to the bounding box of the virtual monitors.
-                if (GetTickCount64() - LastClip < 250) return;
-                LastClip = GetTickCount64();
-                RECT box{ LONG_MAX, LONG_MAX, LONG_MIN, LONG_MIN };
-                for (const auto& m : layout.Monitors)
-                {
-                    box.left = std::min(box.left, m.DesktopRect.left);
-                    box.top = std::min(box.top, m.DesktopRect.top);
-                    box.right = std::max(box.right, m.DesktopRect.right);
-                    box.bottom = std::max(box.bottom, m.DesktopRect.bottom);
-                }
-                // Leave smaller clip rectangles alone: games and drag operations set
-                // their own; overriding them every 250 ms makes the mouse stutter.
-                RECT current{};
-                const bool inside = GetClipCursor(&current) && current.left >= box.left && current.top >= box.top &&
-                                    current.right <= box.right && current.bottom <= box.bottom;
-                if (!inside) ClipCursor(&box);
-                return;
-            }
-
-            // Other physical monitors exist: keep the cursor out of the split display.
-            POINT p{};
-            if (!GetCursorPos(&p)) return;
-            if (PointInRect(layout.TargetDesktopRect, p))
-            {
-                if (HaveLastGood) SetCursorPos(LastGood.x, LastGood.y);
-                else if (!layout.Monitors.empty())
-                {
-                    const RECT& r = layout.Monitors[0].DesktopRect;
-                    SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-                }
-            }
-            else
-            {
-                LastGood = p;
-                HaveLastGood = true;
-            }
-        }
-
-        void Release() { ClipCursor(nullptr); }
-    };
-
-    // ---------------------------------------------------------- window mover
-    struct RelocateContext
-    {
-        const ActiveLayout* Layout;
-        HWND Self;
-        RECT Primary;
-    };
-
-    BOOL CALLBACK RelocateProc(HWND hwnd, LPARAM lp)
-    {
-        auto* ctx = reinterpret_cast<RelocateContext*>(lp);
-        if (hwnd == ctx->Self || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
-        if (GetAncestor(hwnd, GA_ROOT) != hwnd) return TRUE;
-
-        LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        if (ex & WS_EX_TOOLWINDOW) return TRUE;
-
-        BOOL cloaked = FALSE;
-        DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-        if (cloaked) return TRUE;
-
-        wchar_t cls[64] = {};
-        GetClassNameW(hwnd, cls, 64);
-        if (wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-            wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 || wcscmp(cls, kWindowClass) == 0)
-            return TRUE;
-
-        RECT wr{};
-        if (!GetWindowRect(hwnd, &wr)) return TRUE;
-        POINT center{ (wr.left + wr.right) / 2, (wr.top + wr.bottom) / 2 };
-        const RECT& t = ctx->Layout->TargetDesktopRect;
-        if (!PointInRect(t, center)) return TRUE;
-
-        // Move the window by the same offset onto the primary virtual monitor.
-        const RECT& p = ctx->Primary;
-        LONG w = wr.right - wr.left, h = wr.bottom - wr.top;
-        LONG x = p.left + (wr.left - t.left), y = p.top + (wr.top - t.top);
-        x = std::max(p.left, std::min(x, p.right - std::min(w, p.right - p.left)));
-        y = std::max(p.top, std::min(y, p.bottom - std::min(h, p.bottom - p.top)));
-
-        bool maximized = IsZoomed(hwnd) != FALSE;
-        if (maximized) ShowWindowAsync(hwnd, SW_RESTORE); // never block on a hung window
-        SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-        if (maximized) ShowWindowAsync(hwnd, SW_MAXIMIZE);
-        SS_INFO(L"Moved window '%s' from the physical display to the primary virtual monitor", cls);
-        return TRUE;
-    }
-
     // Re-asserts the topmost position only if another window really covers us.
     // Doing it unconditionally forces a z-order change in DWM every second.
     void KeepOnTop(HWND self, const RECT& target)
@@ -246,17 +143,11 @@ namespace
         }
     }
 
-    void RelocateWindows(const ActiveLayout& layout, HWND self)
+    ULONGLONG LastWrite(const std::wstring& file)
     {
-        RelocateContext ctx{ &layout, self, {} };
-        bool found = false;
-        for (const auto& m : layout.Monitors)
-        {
-            if (m.Plan.Primary) { ctx.Primary = m.DesktopRect; found = true; break; }
-        }
-        if (!found && !layout.Monitors.empty()) ctx.Primary = layout.Monitors[0].DesktopRect;
-        if (layout.Monitors.empty()) return;
-        EnumWindows(RelocateProc, reinterpret_cast<LPARAM>(&ctx));
+        WIN32_FILE_ATTRIBUTE_DATA d{};
+        if (!GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &d)) return 0;
+        return ((ULONGLONG)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime;
     }
 
     // ---------------------------------------------------------------- probe
@@ -329,6 +220,9 @@ namespace
         HWND window = nullptr;
         bool needInit = true;
         CursorGuard cursor;
+        WindowKeeper windows(kWindowClass);
+        ULONGLONG lastForegroundCheck = 0;
+        ULONGLONG planTime = LastWrite(planFile);
         ULONGLONG lastSecond = 0;
         ULONGLONG lastDesktopCheck = 0;
         ULONGLONG lastPresent = 0;
@@ -478,15 +372,33 @@ namespace
                 MsgWaitForMultipleObjects(armed ? 1 : 0, waits, FALSE, armed ? 50 : 1, QS_ALLINPUT);
             }
 
-            cursor.Update(layout);
+            // The UAC prompt and the lock screen belong to Windows alone.
+            const bool userDesktop = _wcsicmp(currentDesktop.c_str(), L"Default") == 0;
+            cursor.Update(layout, plan.LockCursor && userDesktop);
 
             ULONGLONG now = GetTickCount64();
+            if (userDesktop && now - lastForegroundCheck >= 100)
+            {
+                lastForegroundCheck = now;
+                windows.CheckForeground(layout);
+            }
             if (now - lastSecond >= 1000)
             {
                 lastSecond = now;
                 if (aliveEvent) SetEvent(aliveEvent.get());
-                RelocateWindows(layout, window);
+                if (userDesktop) windows.Scan(layout);
                 KeepOnTop(window, layout.TargetDesktopRect);
+
+                // The service rewrites the file when the user changes the setting.
+                Plan changed;
+                std::wstring ignored;
+                const ULONGLONG written = LastWrite(planFile);
+                if (written != planTime && changed.Load(planFile, ignored))
+                {
+                    planTime = written;
+                    plan.LockCursor = changed.LockCursor;
+                    SS_INFO(L"Hold the pointer in games: %s", plan.LockCursor ? L"on" : L"off");
+                }
             }
         }
 
@@ -502,7 +414,7 @@ int wmain(int argc, wchar_t** argv)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     LogInit(L"Compositor");
 
-    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.2.1 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
+    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.3.0 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
 
     if (argc == 3 && _wcsicmp(argv[1], L"--run") == 0) return RunCompositor(argv[2]);
     if (argc == 3 && _wcsicmp(argv[1], L"--snapshot") == 0) return SaveSnapshot(argv[2]) ? ExitOk : ExitFatal;
@@ -513,7 +425,7 @@ int wmain(int argc, wchar_t** argv)
     }
     if (argc == 2 && _wcsicmp(argv[1], L"--probe") == 0) return RunProbe();
 
-    fwprintf(stderr, L"ScreenSplitterCompositor 1.2.1\n"
+    fwprintf(stderr, L"ScreenSplitterCompositor 1.3.0\n"
                      L"  --run <plan.txt> | --snapshot <file> | --restore <file> | --probe\n");
     return ExitUsage;
 }

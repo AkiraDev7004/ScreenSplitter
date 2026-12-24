@@ -21,7 +21,7 @@
 [CmdletBinding()]
 param(
     [string]$OutputDir = 'D:\Windowarrangement\Build',
-    [string]$Version = '1.2.1',
+    [string]$Version = '1.3.0',
     [int]$BuildNumber = 0,
     [switch]$SkipTests,
     [switch]$SkipInstaller
@@ -48,7 +48,7 @@ Check 'WDK restore'
 # ---------------------------------------------------------------- 2. native
 Step 'Building native components'
 $msbuild = & (Join-Path $PSScriptRoot 'Find-MSBuild.ps1')
-foreach ($proj in 'src\DriverTool\DriverTool.vcxproj', 'src\Compositor\Compositor.vcxproj') {
+foreach ($proj in 'src\DriverTool\DriverTool.vcxproj', 'src\Compositor\Compositor.vcxproj', 'tests\CompositorTests\CompositorTests.vcxproj') {
     & $msbuild (Join-Path $root $proj) -t:Rebuild -nologo -v:minimal -m -p:Configuration=Release -p:Platform=x64 "-p:SolutionDir=$root\"
     Check $proj
 }
@@ -62,6 +62,8 @@ if (-not $SkipTests) {
     Step 'Running unit tests'
     dotnet test (Join-Path $root 'tests\ScreenSplitter.Tests\ScreenSplitter.Tests.csproj') -c Release --nologo
     Check 'Unit tests'
+    & (Join-Path $root 'bin\x64\Release\CompositorTests.exe')
+    Check 'Compositor tests'
 }
 
 # ---------------------------------------------------------------- 4. managed

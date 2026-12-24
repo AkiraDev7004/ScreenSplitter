@@ -24,6 +24,9 @@ public sealed class AppSettings
 
     /// <summary>Look for updates at start and every 30 minutes.</summary>
     public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>Windows: the mouse pointer cannot leave a game that has the focus.</summary>
+    public bool LockCursorInGames { get; set; } = true;
 }
 
 /// <summary>
