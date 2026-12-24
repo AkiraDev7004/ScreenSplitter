@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.2.0-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.2.1-blue" />
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20(experimental)%20%7C%20Linux%20X11%20(partial)-0078D6" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green" />
 </p>
@@ -100,7 +100,7 @@ flowchart LR
 
 ### Installation
 
-1. **[Neueste Version herunterladen](../../releases/latest)** → `ScreenSplitter-Setup-1.2.0.exe`
+1. **[Neueste Version herunterladen](../../releases/latest)** → `ScreenSplitter-Setup-1.2.1.exe`
 2. Setup ausführen, UAC bestätigen, Option **„Mit Windows starten“** nach Wunsch.
 3. Fertig – ScreenSplitter startet im Infobereich der Taskleiste.
 
@@ -204,7 +204,7 @@ cd ScreenSplitter
 powershell -ExecutionPolicy Bypass -File build\Build-All.ps1 -OutputDir .\artifacts\release
 ```
 
-Ergebnis: `ScreenSplitter-Setup-1.2.0.exe`, `ScreenSplitter-1.2.0-portable-x64.zip`, `SHA256SUMS.txt`.
+Ergebnis: `ScreenSplitter-Setup-1.2.1.exe`, `ScreenSplitter-1.2.1-portable-x64.zip`, `SHA256SUMS.txt`.
 macOS: `bash macos/build.sh` (auf einem Mac), Linux: `sh linux/build.sh`.
 Beim ersten Build wird ein selbstsigniertes Code-Signing-Zertifikat im Benutzerspeicher angelegt; für eigene Releases
 eigenes Zertifikat verwenden. GitHub Actions baut bei jedem Push automatisch (`.github/workflows/build.yml`).
@@ -275,7 +275,7 @@ Windows 11 or Windows 10 1903+ (64-bit), DirectX 11 GPU, administrator rights fo
 
 ### Installation
 
-Download `ScreenSplitter-Setup-1.2.0.exe` from the [latest release](../../releases/latest) and run it.
+Download `ScreenSplitter-Setup-1.2.1.exe` from the [latest release](../../releases/latest) and run it.
 The driver is signed with a **self-signed certificate** which the setup imports into the machine's
 *Trusted Root* and *Trusted Publishers* stores (only where missing). For this user-mode driver that is normally
 enough – **test signing is usually not required**. If Windows still rejects the driver, the setup offers to enable

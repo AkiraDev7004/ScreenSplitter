@@ -8,7 +8,9 @@
 #>
 param(
     [Parameter(Mandatory)] [string]$Setup,
-    [string]$Screenshot
+    [string]$Screenshot,
+    # Install this older setup first instead of the new one.
+    [string]$Previous
 )
 $ErrorActionPreference = 'Stop'
 $app = "$env:ProgramFiles\ScreenSplitter\ScreenSplitter.exe"
@@ -23,8 +25,8 @@ function Show-Log([string]$File) {
 }
 
 # Not "Start-Process -Wait": that also waits for the program the setup starts at the end.
-function Invoke-Setup([string]$Arguments, [string]$LogFile) {
-    $p = Start-Process $Setup "$Arguments /SUPPRESSMSGBOXES /LOG=`"$LogFile`"" -PassThru
+function Invoke-Setup([string]$Arguments, [string]$LogFile, [string]$File = $Setup) {
+    $p = Start-Process $File "$Arguments /SUPPRESSMSGBOXES /LOG=`"$LogFile`"" -PassThru
     $null = $p.Handle # otherwise ExitCode stays empty
     $ended = $p.WaitForExit(240000)
     Show-Log $LogFile
@@ -32,8 +34,19 @@ function Invoke-Setup([string]$Arguments, [string]$LogFile) {
     if ($ended) { Assert-That "setup ended with code $($p.ExitCode)" ($p.ExitCode -eq 0) } else { $p.Kill() }
 }
 
+if ($Previous) {
+    Write-Host '== uninstall'
+    Get-Process ScreenSplitter -ErrorAction SilentlyContinue | Stop-Process -Force
+    $u = Start-Process "$env:ProgramFiles\ScreenSplitter\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
+    for ($i = 0; $i -lt 60 -and ((Test-Path $app) -or (Get-Service ScreenSplitter -ErrorAction SilentlyContinue)); $i++) { Start-Sleep 1 }
+    $null = $u.WaitForExit(30000)
+    Assert-That 'program and service were removed' (-not (Test-Path $app) -and -not (Get-Service ScreenSplitter -ErrorAction SilentlyContinue))
+}
+
 Write-Host '== fresh installation'
-Invoke-Setup '/VERYSILENT /NORESTART' "$log\install.log"
+$first = if ($Previous) { $Previous } else { $Setup }
+Invoke-Setup '/VERYSILENT /NORESTART' "$log\install.log" $first
+Write-Host "     installed version: $((Get-Item $app).VersionInfo.FileVersion)"
 Assert-That 'service is running' ((Get-Service ScreenSplitter -ErrorAction SilentlyContinue).Status -eq 'Running')
 
 if ($Screenshot) {
@@ -65,6 +78,9 @@ Invoke-Setup $arguments "$log\update.log"
 $hold.Dispose()
 Start-Sleep 5
 Assert-That 'old program was ended' $old.HasExited
+$expected = (Get-Item $Setup).VersionInfo.FileVersion.Trim()
+$actual = (Get-Item $app).VersionInfo.FileVersion.Trim()
+Assert-That "installed version is $actual, setup is $expected" ($actual -eq $expected)
 Assert-That 'new program is running' ($null -ne (Get-Process ScreenSplitter -ErrorAction SilentlyContinue))
 Assert-That 'service is running' ((Get-Service ScreenSplitter).Status -eq 'Running')
 $serviceLog = Get-ChildItem "$env:ProgramData\ScreenSplitter\Logs" -Filter 'Service*.log' | ForEach-Object { Get-Content $_.FullName -Tail 25 }

@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.1] – 2026-12-24
 
 ### Changed
 - Setup: no longer offers to enable the test mode of Windows if the driver is rejected. The driver does

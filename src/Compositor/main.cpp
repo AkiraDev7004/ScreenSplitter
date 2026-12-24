@@ -502,7 +502,7 @@ int wmain(int argc, wchar_t** argv)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     LogInit(L"Compositor");
 
-    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.2.0 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
+    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.2.1 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
 
     if (argc == 3 && _wcsicmp(argv[1], L"--run") == 0) return RunCompositor(argv[2]);
     if (argc == 3 && _wcsicmp(argv[1], L"--snapshot") == 0) return SaveSnapshot(argv[2]) ? ExitOk : ExitFatal;
@@ -513,7 +513,7 @@ int wmain(int argc, wchar_t** argv)
     }
     if (argc == 2 && _wcsicmp(argv[1], L"--probe") == 0) return RunProbe();
 
-    fwprintf(stderr, L"ScreenSplitterCompositor 1.2.0\n"
+    fwprintf(stderr, L"ScreenSplitterCompositor 1.2.1\n"
                      L"  --run <plan.txt> | --snapshot <file> | --restore <file> | --probe\n");
     return ExitUsage;
 }
