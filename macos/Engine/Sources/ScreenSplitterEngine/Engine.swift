@@ -142,9 +142,14 @@ private final class CoverWindow: NSWindow {
     private var mainDisplay: CGDirectDisplayID { ids[plan.monitors.firstIndex { $0.isPrimary } ?? 0] }
 
     private func isArranged(exactly: Bool) -> Bool {
-        let bounds = ids.map { IntRect(CGDisplayBounds($0)) }, parked = IntRect(CGDisplayBounds(physical.id))
-        return CGDisplayIsMain(mainDisplay) != 0 && !bounds.contains { $0.intersects(parked) } &&
-            zip(bounds, arrangement.virtual).allSatisfy { exactly ? $0 == $1 : $0.width == $1.width && $0.height == $1.height }
+        guard CGDisplayIsMain(mainDisplay) != 0 else { return false }
+        let parked = IntRect(CGDisplayBounds(physical.id))
+        for (id, wanted) in zip(ids, arrangement.virtual) {
+            let actual = IntRect(CGDisplayBounds(id))
+            if actual.intersects(parked) || actual.width != wanted.width || actual.height != wanted.height { return false }
+            if exactly && actual != wanted { return false }
+        }
+        return true
     }
 
     private func wait(_ seconds: Double, until condition: () -> Bool) -> Bool {

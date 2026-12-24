@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -79,9 +79,12 @@ jobs:
           { cat selftest.txt; echo "exit $result"; } >> "$LOG"
           if grep -q "capture skipped" selftest.txt; then echo "::warning title=macOS self test::Only the virtual displays were tested. Capturing needs the screen recording permission, which this runner does not grant."; fi
           exit $result
+      - name: Split the screen and take a picture
+        if: always()
+        run: bash macos/test-engine.sh artifacts/macos-${{ matrix.arch }}/ScreenSplitter.app "macos-${{ matrix.arch }}" 2>&1 | tee -a "$LOG"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "log-macos-${{ matrix.arch }}", path: "macos-${{ matrix.arch }}.txt" }
+        with: { name: "log-macos-${{ matrix.arch }}", path: "macos-${{ matrix.arch }}*" }
 
   linux:
     runs-on: ubuntu-24.04
