@@ -98,9 +98,11 @@ namespace ss
         bool IsGame(const std::wstring& exePath, const std::wstring& cls)
         {
             const std::wstring exe = FileName(exePath);
-            for (const wchar_t* browser : { L"firefox.exe", L"chrome.exe", L"msedge.exe", L"opera.exe", L"brave.exe", L"vivaldi.exe" })
-                if (exe == browser) return false;
-            for (const wchar_t* engine : { L"UnityWndClass", L"UnrealWindow", L"GLFW30", L"LWJGL", L"SDL_app", L"Valve001", L"grcWindow" })
+            for (const wchar_t* program : { L"firefox.exe", L"chrome.exe", L"msedge.exe", L"opera.exe", L"brave.exe", L"vivaldi.exe",
+                                            L"steam.exe", L"steamwebhelper.exe", L"epicgameslauncher.exe", L"epicwebhelper.exe" })
+                if (exe == program) return false;
+            // Not SDL_app: the window of Steam itself has this class too.
+            for (const wchar_t* engine : { L"UnityWndClass", L"UnrealWindow", L"GLFW30", L"LWJGL", L"Valve001", L"grcWindow" })
                 if (cls == engine) return true;
             for (const wchar_t* folder : { L"\\steamapps\\common\\", L"\\epic games\\", L"\\riot games\\", L"\\xboxgames\\", L"\\ea games\\",
                                            L"\\gog galaxy\\games\\", L"\\ubisoft game launcher\\games\\" })
@@ -211,7 +213,33 @@ namespace ss
     }
 
     // ----------------------------------------------------------------- cursor
-    bool CursorGuard::FindLock(const ActiveLayout& layout, RECT& lock)
+    // True once the game really takes hold of the pointer. A pointer that is only hidden is
+    // not enough: many programs hide it while typing and show it with the first movement.
+    bool CursorGuard::Grabs(bool hidden, POINT pointer, const RECT& clip, const RECT& box)
+    {
+        if (m_Grabs) return true;
+        const ULONGLONG now = GetTickCount64();
+        if (!hidden) { m_HiddenMoveStart = 0; m_HiddenPos = pointer; return false; }
+
+        // 1. hidden and held in a rectangle that is not ours
+        bool grabs = Contains(box, clip) && !EqualRect(&clip, &box) && !(m_Locked && EqualRect(&clip, &m_Own));
+        // 2. stays hidden although the mouse keeps moving
+        if (pointer.x != m_HiddenPos.x || pointer.y != m_HiddenPos.y)
+        {
+            m_HiddenPos = pointer;
+            if (m_HiddenMoveStart == 0 || now - m_HiddenMoveLast > 500) m_HiddenMoveStart = now;
+            m_HiddenMoveLast = now;
+            if (now - m_HiddenMoveStart >= 100) grabs = true;
+        }
+        if (!grabs) return false;
+        m_Grabs = true;
+        if (m_Grabbers.size() > 200) m_Grabbers.clear();
+        m_Grabbers.insert(m_ForegroundPid);
+        SS_INFO(L"'%s' takes hold of the pointer", m_Name.c_str());
+        return true;
+    }
+
+    bool CursorGuard::FindLock(const ActiveLayout& layout, const RECT& clip, RECT& lock)
     {
         HWND hwnd = GetForegroundWindow();
         if (hwnd) hwnd = GetAncestor(hwnd, GA_ROOT);
@@ -225,14 +253,13 @@ namespace ss
             m_ForegroundPid = pid;
             m_Logged = false;
             const std::wstring cls = ClassName(hwnd);
-            DWORD shellPid = 0;
-            if (HWND shell = GetShellWindow()) GetWindowThreadProcessId(shell, &shellPid);
-            m_IsShell = IsShellClass(cls) || (shellPid != 0 && pid == shellPid);
-            const std::wstring path = m_IsShell ? L"" : ProcessPath(pid);
-            m_IsGame = !m_IsShell && IsGame(path, cls);
+            const std::wstring path = IsShellClass(cls) ? L"" : ProcessPath(pid);
+            m_IsGame = !path.empty() && IsGame(path, cls);
             m_Name = FileName(path) + L" / " + cls;
+            m_Grabs = m_IsGame && m_Grabbers.count(pid) != 0;
+            m_HiddenMoveStart = 0;
         }
-        if (m_IsShell) return false;
+        if (!m_IsGame) return false;
 
         HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
         MONITORINFO mi{ sizeof(mi) };
@@ -244,17 +271,19 @@ namespace ss
         CURSORINFO ci{ sizeof(ci) };
         // ShowCursor(FALSE) clears the flags, SetCursor(nullptr) only the handle.
         // CURSOR_SUPPRESSED (touch) does not count.
-        const bool hidden = GetCursorInfo(&ci) && (ci.flags == 0 || (ci.flags == CURSOR_SHOWING && !ci.hCursor));
+        const bool known = GetCursorInfo(&ci) != FALSE;
+        const bool hidden = known && (ci.flags == 0 || (ci.flags == CURSOR_SHOWING && !ci.hCursor));
         // A maximized window that draws its own title bar can cover a monitor without a
         // taskbar completely, but it is no fullscreen window.
         const bool maximized = IsZoomed(hwnd) && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
         const bool fullscreen = !maximized && (Contains(client, mi.rcMonitor) || AlmostEqual(client, mi.rcMonitor));
 
-        // Fullscreen: the whole time, also in the menus of the game. Other programs only
-        // while they hide the pointer; a video shows it again with the first movement.
-        if (fullscreen && (m_IsGame || hidden)) lock = mi.rcMonitor;
+        if (!known || !Grabs(hidden, ci.ptScreenPos, clip, VirtualBounds(layout))) return false;
+
+        // Fullscreen: from then on the whole time, also in the menus of the game.
         // Window: only while looking around, so that other windows stay reachable.
-        else if (m_IsGame && hidden) lock = client;
+        if (fullscreen) lock = mi.rcMonitor;
+        else if (hidden) lock = client;
         else return false;
 
         if (layout.TargetIsOnlyPhysicalDisplay) lock = LimitClip(lock, VirtualBounds(layout));
@@ -269,7 +298,7 @@ namespace ss
         if (!GetClipCursor(&current)) return;
 
         RECT lock{};
-        if (lockInGames && FindLock(layout, lock))
+        if (lockInGames && FindLock(layout, current, lock))
         {
             // Smaller rectangles set by the game itself stay; our own old one does not count.
             const bool ours = m_Locked && EqualRect(&current, &m_Own);

@@ -121,7 +121,7 @@
                         <CheckBox x:Name="AutostartCheck" Content="Mit Windows starten" IsChecked="True" Click="Autostart_Click"
                                   ToolTip="Beim PC-Start wird das zuletzt verwendete Layout automatisch aktiviert" />
                         <CheckBox x:Name="LockCursorCheck" Content="Maus in Spielen festhalten" IsChecked="True" Margin="0,10,0,0" Click="LockCursor_Click"
-                                  ToolTip="Solange ein Spiel im Vordergrund ist, bleibt der Mauszeiger darin. Mit Alt+Tab kommst du heraus." />
+                                  ToolTip="Greift ein Spiel nach der Maus, bleibt der Zeiger darin. Mit Alt+Tab kommst du heraus. Steam, Browser und andere Programme halten ihn nie fest." />
                         <CheckBox x:Name="UpdateCheck" Content="Automatisch nach Updates suchen" IsChecked="True" Margin="0,10,0,0" Click="UpdateCheck_Click" />
                         <TextBlock x:Name="UpdateText" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,6" />
                         <Button x:Name="UpdateButton" Content="Jetzt suchen" HorizontalAlignment="Left" Click="UpdateButton_Click" />

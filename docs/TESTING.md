@@ -28,7 +28,7 @@ sstool.exe renderadapter 0000BD78
 
 ## 1. Installation
 
-`D:\Windowarrangement\Build\ScreenSplitter-Setup-1.3.0.exe` ausführen.
+`D:\Windowarrangement\Build\ScreenSplitter-Setup-1.3.1.exe` ausführen.
 Danach prüfen, dass der Dienstpfad korrekt in Anführungszeichen steht:
 
 ```powershell

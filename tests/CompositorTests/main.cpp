@@ -5,6 +5,7 @@
 //    (no argument)      calculations only, harmless, runs with every build
 //    --live <copy.exe>  opens windows and moves the mouse while a layout is active.
 //                       For build servers and test machines, never on a PC in use.
+//    --free             the same for a program that is no game (pointer never locked in)
 //    --window           helper of --live: one normal window of a program that is no game
 // ============================================================================
 #include "Placement.h"
@@ -153,13 +154,21 @@ namespace
         } while (GetTickCount64() < end);
     }
 
+    // The windows of Steam have the class of a game library.
+    const wchar_t* ClassNameForTest()
+    {
+        wchar_t path[1024] = {};
+        GetModuleFileNameW(nullptr, path, 1024);
+        return wcsstr(path, L"steamwebhelper") ? L"SDL_app" : L"ScreenSplitterTestWindow";
+    }
+
     HWND Open(DWORD style, const RECT& r, const wchar_t* title)
     {
         WNDCLASSW wc{};
         wc.lpfnWndProc = Proc;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
-        wc.lpszClassName = L"ScreenSplitterTestWindow";
+        wc.lpszClassName = ClassNameForTest();
         RegisterClassW(&wc);
         g_window = {};
         g_window.Hwnd = CreateWindowExW(0, wc.lpszClassName, title, style | WS_VISIBLE, r.left, r.top, r.right - r.left, r.bottom - r.top,
@@ -291,10 +300,15 @@ namespace
         SendInput(2, click, sizeof(INPUT));
         Pump(300);
         Expect(GetForegroundWindow() == g_window.Hwnd, "the game has the focus");
-        Expect(StaysInside(second), "fullscreen game with a visible pointer: the pointer stays inside");
+        Expect(!StaysInside(second), "a game that has not taken hold of the pointer yet does not lock it in");
+        PutPointer(second);
         g_window.HidePointer = true;
         Flick(1, 0);
         Expect(StaysInside(second), "fullscreen game with a hidden pointer: the pointer stays inside");
+        g_window.HidePointer = false;
+        PutPointer(second);
+        Flick(1, 0);
+        Expect(StaysInside(second), "also in its menu, with a visible pointer");
         ClipCursor(nullptr);
         Pump(100);
         Expect(StaysInside(second), "also after the game gave up its own rectangle");
@@ -344,6 +358,37 @@ namespace
     }
 }
 
+// Started as a copy that is no game (name of Steam's window program).
+namespace
+{
+    void RunFree()
+    {
+        const HWND compositor = FindWindowW(L"ScreenSplitterCompositorWindow", nullptr);
+        MONITORINFO mi{ sizeof(mi) };
+        GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi);
+        const RECT main = mi.rcMonitor;
+        Expect(compositor != nullptr, "a layout is active");
+        const RECT window{ main.left + 100, main.top + 60, main.left + 500, main.top + 260 };
+        INPUT click[2]{};
+        click[0].type = click[1].type = INPUT_MOUSE;
+        click[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+        click[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+        for (const bool fullscreen : { false, true })
+        {
+            const RECT& r = fullscreen ? main : window;
+            Open(WS_POPUP, r, L"launcher");
+            PutPointer(r);
+            SendInput(2, click, sizeof(INPUT));
+            Pump(200);
+            Expect(GetForegroundWindow() == g_window.Hwnd, "the program has the focus");
+            g_window.HidePointer = true;
+            Flick(1, 0);
+            Expect(!StaysInside(r), fullscreen ? "Steam, browsers: the pointer can leave a fullscreen window" : "Steam, browsers: the pointer can leave the window");
+            Close();
+        }
+    }
+}
+
 int wmain(int argc, wchar_t** argv)
 {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -354,6 +399,7 @@ int wmain(int argc, wchar_t** argv)
         return 0;
     }
     if (argc >= 3 && _wcsicmp(argv[1], L"--live") == 0) RunLive(argv[2]);
+    else if (argc >= 2 && _wcsicmp(argv[1], L"--free") == 0) RunFree();
     else TestCalculations();
     printf(g_failed ? "%d test(s) failed\n" : "all tests passed\n", g_failed);
     return g_failed ? 1 : 0;

@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] – 2026-12-26
+
+### Fixed
+- **Stutter on all monitors while a game uses the graphics card completely.** The tiny copy job of the compositor had
+  to wait for whole frames of the game: 31 ms instead of 1 ms (Rust, GTX 1070). Of the 33 pictures per second of
+  the game only 14 reached the screen. The compositor now runs in the realtime class of the GPU scheduler.
+- The mouse was locked into Steam and into fullscreen videos. It is now only held in games that take hold of the
+  pointer themselves (hide it while the mouse moves). Steam, launchers, browsers and other programs never hold it.
+
+### Changed
+- The log shows the GPU priority and the longest wait for the graphics card per minute.
+
 ## [1.3.0] – 2026-12-24
 
 ### Added

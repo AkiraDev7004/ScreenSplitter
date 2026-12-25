@@ -7,6 +7,7 @@
 #include "Common.h"
 #include "Placement.h"
 #include <unordered_map>
+#include <unordered_set>
 
 namespace ss
 {
@@ -39,9 +40,10 @@ namespace ss
         std::unordered_map<HWND, Entry> m_Windows;
     };
 
-    /// Keeps the pointer away from the physical display. While a game has the focus the
-    /// pointer cannot leave the game either. Works only with ClipCursor and never touches
-    /// the game itself.
+    /// Keeps the pointer away from the physical display. In games that take hold of the
+    /// pointer themselves (hide it while the mouse moves) it cannot leave the game either.
+    /// Launchers, browsers and other programs are never locked. Works only with ClipCursor
+    /// and never touches the game itself.
     class CursorGuard
     {
     public:
@@ -50,13 +52,17 @@ namespace ss
         void Release();
 
     private:
-        bool FindLock(const ActiveLayout& layout, RECT& lock);
+        bool FindLock(const ActiveLayout& layout, const RECT& clip, RECT& lock);
+        bool Grabs(bool hidden, POINT pointer, const RECT& clip, const RECT& box);
 
         // window in front
         HWND m_Foreground = nullptr;
         DWORD m_ForegroundPid = 0;
         bool m_IsGame = false;
-        bool m_IsShell = false;
+        bool m_Grabs = false;              // this game has taken hold of the pointer
+        std::unordered_set<DWORD> m_Grabbers; // the same for games that were in front before
+        POINT m_HiddenPos{};
+        ULONGLONG m_HiddenMoveStart = 0, m_HiddenMoveLast = 0;
         bool m_Logged = false;
         std::wstring m_Name;
 

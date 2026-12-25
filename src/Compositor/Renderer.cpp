@@ -13,6 +13,7 @@
 #include "Renderer.h"
 #include <d3dcompiler.h>
 #include <algorithm>
+#include <windows.h>
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -39,7 +40,64 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
 )";
 
         bool LuidEqual(const LUID& a, const LUID& b) { return a.LowPart == b.LowPart && a.HighPart == b.HighPart; }
+        ULONGLONG QpcMs()
+        {
+            LARGE_INTEGER f, c;
+            QueryPerformanceFrequency(&f);
+            QueryPerformanceCounter(&c);
+            return (ULONGLONG)(c.QuadPart * 1000 / f.QuadPart);
+        }
         LONGLONG LuidKey(const LUID& l) { return ((LONGLONG)l.HighPart << 32) | l.LowPart; }
+
+        // D3DKMT_SCHEDULINGPRIORITYCLASS (d3dkmthk.h of the WDK)
+        enum GpuClass { GpuNormal = 2, GpuHigh = 4, GpuRealtime = 5 };
+
+        void EnablePrivilege(const wchar_t* name)
+        {
+            HANDLE token = nullptr;
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &token)) return;
+            TOKEN_PRIVILEGES tp{ 1 };
+            tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            if (LookupPrivilegeValueW(nullptr, name, &tp.Privileges[0].Luid)) AdjustTokenPrivileges(token, FALSE, &tp, 0, nullptr, nullptr);
+            CloseHandle(token);
+        }
+
+        // The compositor needs the GPU for well below a millisecond per picture. A game that
+        // uses the GPU completely makes even such a small job wait for the whole frame of the
+        // game (measured with Rust on a GTX 1070: 31 ms instead of 1 ms), so only every second
+        // or third picture arrives and all monitors stutter. The thread priority alone does not
+        // help, it only counts within one class. In the realtime class Windows interrupts the
+        // game for the moment the copy takes.
+        void RaiseGpuPriority(IDXGIDevice* device)
+        {
+            using SetClass = LONG(WINAPI*)(HANDLE, int);
+            using GetClass = LONG(WINAPI*)(HANDLE, int*);
+            static const HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
+            static const auto setClass = gdi ? reinterpret_cast<SetClass>(GetProcAddress(gdi, "D3DKMTSetProcessSchedulingPriorityClass")) : nullptr;
+            static const auto getClass = gdi ? reinterpret_cast<GetClass>(GetProcAddress(gdi, "D3DKMTGetProcessSchedulingPriorityClass")) : nullptr;
+            EnablePrivilege(SE_INC_BASE_PRIORITY_NAME);
+
+            LONG status = setClass ? setClass(GetCurrentProcess(), GpuRealtime) : -1;
+            if (status != 0 && setClass)
+            {
+                SS_WARN(L"Realtime GPU class refused (0x%08lX), using high", status);
+                status = setClass(GetCurrentProcess(), GpuHigh);
+            }
+            const HRESULT hr = device->SetGPUThreadPriority(7);
+            int own = -1, dwm = -1;
+            if (getClass)
+            {
+                getClass(GetCurrentProcess(), &own);
+                DWORD pid = 0;
+                if (HWND w = FindWindowW(L"Dwm", nullptr)) GetWindowThreadProcessId(w, &pid);
+                if (HANDLE p = pid ? OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, pid) : nullptr)
+                {
+                    getClass(p, &dwm);
+                    CloseHandle(p);
+                }
+            }
+            SS_INFO(L"GPU priority class %d (5 = realtime, status 0x%08lX), thread priority 0x%08lX, window manager of Windows: %d", own, status, hr, dwm);
+        }
     }
 
     // ---------------------------------------------------------------- lifetime
@@ -136,10 +194,8 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         if (FAILED(hr)) { error = L"D3D11CreateDevice (render): " + HrToString(hr); return false; }
         m_Device.As(&m_Device1);
 
-        // Highest GPU scheduling priority for the presentation device (needs
-        // SeIncreaseBasePriorityPrivilege, which the SYSTEM account has).
         ComPtr<IDXGIDevice> dxgiDevice;
-        if (SUCCEEDED(m_Device.As(&dxgiDevice))) dxgiDevice->SetGPUThreadPriority(7);
+        if (SUCCEEDED(m_Device.As(&dxgiDevice))) RaiseGpuPriority(dxgiDevice.Get());
         return true;
     }
 
@@ -648,8 +704,11 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         double secs = (now - m_StatsStart) / 1000.0;
         UINT withFrame = 0;
         for (const auto& s : m_Sources) if (s->HasFrame) ++withFrame;
-        SS_INFO(L"Stats: %.1f fps presented, %.1f captured frames/s, %u/%zu monitors have content, cursor %s",
-                m_FramesPresented / secs, m_FramesCaptured / secs, withFrame, m_Sources.size(), m_Cursor.Visible ? L"visible" : L"hidden");
+        SS_INFO(L"Stats: %.1f fps presented, %.1f captured frames/s, %u/%zu monitors have content, cursor %s, longest wait for the GPU %llu ms, %u over 40 ms",
+                m_FramesPresented / secs, m_FramesCaptured / secs, withFrame, m_Sources.size(), m_Cursor.Visible ? L"visible" : L"hidden",
+                m_LongestWait, m_LateSlots);
+        m_LongestWait = 0;
+        m_LateSlots = 0;
         m_StatsStart = now;
         m_FramesPresented = 0;
         m_FramesCaptured = 0;
@@ -813,9 +872,11 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         // stalls the whole output (including the mouse pointer) for ~50 ms.
         if (!m_HaveFrameSlot)
         {
+            const ULONGLONG waitStart = QpcMs();
             m_HaveFrameSlot = !m_LatencyWait || WaitForSingleObjectEx(m_LatencyWait, 40, TRUE) == WAIT_OBJECT_0 ||
                               GetTickCount64() - m_LastPresentTick > 1000; // safety net (display off, occluded, ...)
-            if (!m_HaveFrameSlot) return true;
+            m_LongestWait = std::max(m_LongestWait, QpcMs() - waitStart);
+            if (!m_HaveFrameSlot) { ++m_LateSlots; return true; }
         }
 
         for (auto& s : m_Sources) CaptureSourceFrame(*s);

@@ -119,6 +119,8 @@ namespace ss
         ULONGLONG m_StatsStart = 0;
         UINT m_FramesPresented = 0;
         UINT m_FramesCaptured = 0;
+        ULONGLONG m_LongestWait = 0;       // ms until the previous picture was on the screen
+        UINT m_LateSlots = 0;
         void LogStats();
     };
 }

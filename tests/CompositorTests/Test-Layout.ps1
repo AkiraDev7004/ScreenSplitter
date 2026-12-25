@@ -53,10 +53,18 @@ Start-Sleep 2
 $games = Join-Path $env:TEMP 'steamapps\common\Test'
 New-Item -ItemType Directory -Path $games -Force | Out-Null
 Copy-Item $TestProgram "$games\game.exe" -Force
-$test = Start-Process "$games\game.exe" "--live `"$TestProgram`"" -PassThru -NoNewWindow
-$null = $test.Handle
-if (-not $test.WaitForExit(90000)) { $test.Kill(); Write-Host 'FAIL the test did not end' }
-$code = $test.ExitCode
+function Invoke-Test([string]$Program, [string]$Arguments) {
+    $test = Start-Process $Program $Arguments -PassThru -NoNewWindow
+    $null = $test.Handle
+    if (-not $test.WaitForExit(90000)) { $test.Kill(); Write-Host 'FAIL the test did not end'; return 1 }
+    return $test.ExitCode
+}
+$code = Invoke-Test "$games\game.exe" "--live `"$TestProgram`""
+# The window of Steam looks like a game (same window class), but must never hold the pointer.
+$steam = Join-Path $env:TEMP 'Steam\bin\cef'
+New-Item -ItemType Directory -Path $steam -Force | Out-Null
+Copy-Item $TestProgram "$steam\steamwebhelper.exe" -Force
+if (Invoke-Test "$steam\steamwebhelper.exe" '--free') { $code = 1 }
 
 if ($Screenshot) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing

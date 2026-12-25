@@ -21,7 +21,7 @@
 
 ## 1. Installation
 
-1. `ScreenSplitter-Setup-1.3.0.exe` ausführen und die UAC-Abfrage bestätigen.
+1. `ScreenSplitter-Setup-1.3.1.exe` ausführen und die UAC-Abfrage bestätigen.
 2. Option **„Mit Windows starten“** angehakt lassen, wenn das Layout nach jedem PC-Start automatisch aktiv sein soll.
 3. Das Setup installiert:
    - das Programm nach `C:\Program Files\ScreenSplitter`,
@@ -137,10 +137,12 @@ Das Schließen des Fensters (X) minimiert ScreenSplitter in den Infobereich.
 
 ### Maus in Spielen
 
-Solange ein Spiel im Vordergrund ist, bleibt der Mauszeiger darin:
+Greift ein Spiel selbst nach der Maus (es versteckt den Zeiger, während du dich umsiehst), bleibt der Zeiger im Spiel:
 
-- **Vollbild:** die ganze Zeit. Mit **Alt+Tab** oder der Windows-Taste kommst du heraus.
-- **Fenster:** nur, während das Spiel den Zeiger versteckt (Umsehen). Im Menü kannst du das Fenster normal verlassen.
+- **Vollbild:** ab dann die ganze Zeit. Mit **Alt+Tab** oder der Windows-Taste kommst du heraus.
+- **Fenster:** nur, während das Spiel den Zeiger versteckt. Im Menü kannst du das Fenster normal verlassen.
+
+Steam, andere Launcher, Browser und normale Programme halten die Maus nie fest.
 
 Manche Spiele zeichnen einen eigenen Zeiger und verstecken den von Windows. Dann hilft auch im Fenster nur Alt+Tab.
 

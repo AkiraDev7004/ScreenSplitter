@@ -40,8 +40,8 @@ Das Paket passend zu deinem System aus dem [neuesten Release](https://github.com
 | `linux-musl-x64` | Alpine und andere Distributionen mit musl |
 
 ```sh
-tar xzf ScreenSplitter-1.3.0-linux-x64.tar.gz
-cd ScreenSplitter-1.3.0-linux-x64
+tar xzf ScreenSplitter-1.3.1-linux-x64.tar.gz
+cd ScreenSplitter-1.3.1-linux-x64
 ./install.sh
 ```
 
