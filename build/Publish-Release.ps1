@@ -89,7 +89,7 @@ Copy-Item (Join-Path $root '.github\workflows\release.yml') (Join-Path $stage '.
 [IO.File]::WriteAllText((Join-Path $stage '.gitattributes'), "* -text`n", $utf8)
 Invoke-Git -C $stage init -q -b release-upload
 Invoke-Git -C $stage add -A
-Invoke-Git -C $stage -c user.name=ScreenSplitter -c user.email=noreply@users.noreply.github.com commit -q -m "Files of release $version"
+Invoke-Git -C $stage -c user.name=AkiraDev7004 -c user.email=309437939+AkiraDev7004@users.noreply.github.com commit -q -m "Files of release $version"
 Invoke-Git -C $stage push -q -f $url release-upload
 Remove-Item $stage -Recurse -Force
 Write-Host "Uploaded. GitHub publishes the release in a few minutes: https://github.com/AkiraDev7004/ScreenSplitter/actions"
