@@ -1,0 +1,359 @@
+Chocolatey v2.8.0
+Installing the following packages:
+innosetup
+By installing, you accept licenses for the packages.
+InnoSetup v6.7.1 already installed.
+ Use --force to reinstall, specify a version to install, or try upgrade.
+
+Chocolatey installed 0/1 packages. 
+ See the log for details (C:\ProgramData\chocolatey\logs\chocolatey.log).
+
+Warnings:
+ - InnoSetup - InnoSetup v6.7.1 already installed.
+ Use --force to reinstall, specify a version to install, or try upgrade.
+
+=== Restoring WDK NuGet packages ===
+
+=== Building native components ===
+
+  main.cpp
+  DriverTool.vcxproj -> D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\sstool.exe
+
+  Common.cpp
+  Plan.cpp
+  Topology.cpp
+  Renderer.cpp
+  Placement.cpp
+  Guards.cpp
+  main.cpp
+  Generating code
+  Previous IPDB not found, fall back to full compilation.
+  All 2061 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  Finished generating code
+  Compositor.vcxproj -> D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\ScreenSplitterCompositor.exe
+
+  Placement.cpp
+  main.cpp
+  Generating code
+  Previous IPDB not found, fall back to full compilation.
+  All 496 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  Finished generating code
+  CompositorTests.vcxproj -> D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\CompositorTests.exe
+
+  Driver.cpp
+  Edid.cpp
+     Creating library D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\Driver\ScreenSplitterIdd.lib and object D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\Driver\ScreenSplitterIdd.exp
+  Generating code
+  Previous IPDB not found, fall back to full compilation.
+  All 347 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  Finished generating code
+  ScreenSplitterIdd.vcxproj -> D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\Driver\ScreenSplitterIdd.dll
+Driver build number: 18 (DriverVer=12/26/2026,1.0.0.18)
+Creating self-signed code signing certificate 'CN=ScreenSplitter Driver Signing' ...
+Signing certificate: 6E77AE2226DC97176881D1002A292F91A265EA5B
+Done Adding Additional Store
+.........................
+Signability test complete.
+
+Errors:
+None
+
+Warnings:
+None
+
+Catalog generation complete.
+D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\DriverPackage\screensplitteridd.cat
+Done Adding Additional Store
+Driver package ready: D:\a\ScreenSplitter\ScreenSplitter\bin\x64\Release\DriverPackage
+
+=== Running unit tests ===
+  Determining projects to restore...
+  Restored D:\a\ScreenSplitter\ScreenSplitter\src\ScreenSplitter.Core\ScreenSplitter.Core.csproj (in 86 ms).
+  Restored D:\a\ScreenSplitter\ScreenSplitter\tests\ScreenSplitter.Tests\ScreenSplitter.Tests.csproj (in 3.46 sec).
+  ScreenSplitter.Core -> D:\a\ScreenSplitter\ScreenSplitter\bin\dotnet\ScreenSplitter.Core\Release\net8.0-windows\ScreenSplitter.Core.dll
+  ScreenSplitter.Core -> D:\a\ScreenSplitter\ScreenSplitter\bin\dotnet\ScreenSplitter.Core\Release\net10.0\ScreenSplitter.Core.dll
+  ScreenSplitter.Tests -> D:\a\ScreenSplitter\ScreenSplitter\bin\dotnet\ScreenSplitter.Tests\Release\net8.0-windows\ScreenSplitter.Tests.dll
+  ScreenSplitter.Tests -> D:\a\ScreenSplitter\ScreenSplitter\bin\dotnet\ScreenSplitter.Tests\Release\net10.0\ScreenSplitter.Tests.dll
+Test run for D:\a\ScreenSplitter\ScreenSplitter\bin\dotnet\ScreenSplitter.Tests\Release\net10.0\ScreenSplitter.Tests.dll (.NETCoreApp,Version=v10.0)
+Test run for D:\a\ScreenSplitter\ScreenSplitter\bin\dotnet\ScreenSplitter.Tests\Release\net8.0-windows\ScreenSplitter.Tests.dll (.NETCoreApp,Version=v8.0)
+A total of 1 test files matched the specified pattern.
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    50, Skipped:     0, Total:    50, Duration: 1 s - ScreenSplitter.Tests.dll (net8.0)
+
+Passed!  - Failed:     0, Passed:    49, Skipped:     0, Total:    49, Duration: 1 s - ScreenSplitter.Tests.dll (net10.0)
+ok   a 4K window at (0,0) still belongs to the physical display
+ok   a 4K window at (0,0) is stretched across the monitors
+ok   a fullscreen window on the physical display is found
+ok   a fullscreen video fills exactly one monitor
+ok   it then stays on this monitor
+ok   a fullscreen window on a virtual monitor is left alone
+ok   a fullscreen window on a virtual monitor is left alone
+ok   a fullscreen window on a virtual monitor is left alone
+ok   a fullscreen window on a virtual monitor is left alone
+ok   a maximized window keeps its frame outside of the work area
+ok   a maximized window leaves the physical display
+ok   a normal window fits into its new monitor
+ok   a normal window fits into its new monitor
+ok   a normal window fits into its new monitor
+ok   a normal window fits into its new monitor
+ok   position and size are kept if possible
+ok   bounds of all virtual monitors
+ok   without a game the pointer may go to all virtual monitors
+ok   in a game the pointer stays on its monitor
+ok   our own large rectangle becomes the one of the game
+ok   a smaller rectangle set by a game stays
+ok   a game rectangle that sticks out is cut, not replaced
+ok   a pointer held on one point stays there
+all tests passed
+
+=== Publishing GUI and service ===
+
+=== Staging files ===
+Portable ZIP: D:\a\ScreenSplitter\ScreenSplitter\artifacts\release\ScreenSplitter-1.3.2-portable-x64.zip
+
+=== Building installer ===
+
+Done in 215 s. Output: D:\a\ScreenSplitter\ScreenSplitter\artifacts\release
+
+Name                                    MB
+----                                    --
+ScreenSplitter-1.3.2-portable-x64.zip 67.8
+ScreenSplitter-Setup-1.3.2.exe        48.4
+SHA256SUMS.txt                           0
+
+
+== fresh installation
+     2026-12-26 04:17:57.186   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitter.exe -> 128
+     2026-12-26 04:17:57.218   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 1060
+     2026-12-26 04:17:57.280   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitterCompositor.exe -> 128
+     2026-12-26 04:18:03.569   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\Root\6E77AE2226DC97176881D1002A292F91A265EA5B') { exit 0 } else { exit
+     2026-12-26 04:18:03.819   Exec C:\Windows\system32\certutil.exe -f -addstore Root "C:\Program Files\ScreenSplitter\Driver\ScreenSplitter.cer" -> 0
+     2026-12-26 04:18:04.085   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\TrustedPublisher\6E77AE2226DC97176881D1002A292F91A265EA5B') { exit 0 }
+     2026-12-26 04:18:04.132   Exec C:\Windows\system32\certutil.exe -f -addstore TrustedPublisher "C:\Program Files\ScreenSplitter\Driver\ScreenSplitter.cer" -> 0
+     2026-12-26 04:18:04.993   Exec C:\Program Files\ScreenSplitter\sstool.exe install "C:\Program Files\ScreenSplitter\Driver\ScreenSplitterIdd.inf" -> 0
+     2026-12-26 04:18:05.040   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 1060
+     2026-12-26 04:18:05.093   Exec C:\Windows\system32\sc.exe create ScreenSplitter binPath= "\"C:\Program Files\ScreenSplitter\ScreenSplitter.Service.exe\"" start= auto DisplayName= "ScreenSplitter" -> 0
+     2026-12-26 04:18:05.154   Exec C:\Windows\system32\sc.exe description ScreenSplitter "Virtuelle Monitore auf einem physischen Bildschirm (ScreenSplitter)" -> 0
+     2026-12-26 04:18:05.199   Exec C:\Windows\system32\sc.exe failure ScreenSplitter reset= 86400 actions= restart/5000/restart/10000/restart/30000 -> 0
+     2026-12-26 04:18:05.402   Exec C:\Windows\system32\sc.exe start ScreenSplitter /restore -> 0
+ok   setup ended in time
+ok   setup ended with code 0
+     installed version: 1.3.2.0
+ok   service is running
+ok   editor was drawn
+== update while the program is running
+ok   program is running before the update
+ok   updater arguments: /SILENT /NORESTART /UPDATE=1
+     2026-12-26 04:18:16.246   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitter.exe -> 0
+     2026-12-26 04:18:16.292   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 0
+     2026-12-26 04:18:16.324   Exec C:\Windows\system32\sc.exe stop ScreenSplitter -> 0
+     2026-12-26 04:18:16.371   Exec C:\Windows\system32\cmd.exe /C ""C:\Windows\system32\sc.exe" query ScreenSplitter | "C:\Windows\system32\find.exe" "STOPPED"" -> 0
+     2026-12-26 04:18:16.449   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitterCompositor.exe -> 128
+     2026-12-26 04:18:22.658   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\Root\6E77AE2226DC97176881D1002A292F91A265EA5B') { exit 0 } else { exit
+     2026-12-26 04:18:22.940   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\TrustedPublisher\6E77AE2226DC97176881D1002A292F91A265EA5B') { exit 0 }
+     2026-12-26 04:18:23.190   Exec C:\Program Files\ScreenSplitter\sstool.exe install "C:\Program Files\ScreenSplitter\Driver\ScreenSplitterIdd.inf" -> 0
+     2026-12-26 04:18:23.253   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 0
+     2026-12-26 04:18:23.316   Exec C:\Windows\system32\sc.exe config ScreenSplitter binPath= "\"C:\Program Files\ScreenSplitter\ScreenSplitter.Service.exe\"" start= auto DisplayName= "ScreenSplitter" -> 0
+     2026-12-26 04:18:23.363   Exec C:\Windows\system32\sc.exe description ScreenSplitter "Virtuelle Monitore auf einem physischen Bildschirm (ScreenSplitter)" -> 0
+     2026-12-26 04:18:23.394   Exec C:\Windows\system32\sc.exe failure ScreenSplitter reset= 86400 actions= restart/5000/restart/10000/restart/30000 -> 0
+     2026-12-26 04:18:23.520   Exec C:\Windows\system32\sc.exe start ScreenSplitter /restore -> 0
+ok   setup ended in time
+ok   setup ended with code 0
+ok   old program was ended
+ok   installed version is 1.3.2.0, setup is 1.3.2.0
+ok   new program is running
+ok   service is running
+     2026-12-26 04:18:05.375 [INFO ] [  1] ===== Service 1.3.2.0 started (PID 4016, user runnervm4wwbs$) =====
+     2026-12-26 04:18:05.558 [INFO ] [  5] Service started
+     2026-12-26 04:18:05.560 [INFO ] [  9] Autostart: nothing to do
+     2026-12-26 04:18:09.318 [INFO ] [  9] Service stopping
+     2026-12-26 04:18:10.344 [INFO ] [  1] ===== Service 1.3.2.0 started (PID 7952, user runnervm4wwbs$) =====
+     2026-12-26 04:18:10.395 [INFO ] [  5] Service started
+     2026-12-26 04:18:10.397 [INFO ] [  9] Autostart: nothing to do
+     2026-12-26 04:18:16.327 [INFO ] [  5] Service stopping
+     2026-12-26 04:18:23.498 [INFO ] [  1] ===== Service 1.3.2.0 started (PID 2732, user runnervm4wwbs$) =====
+     2026-12-26 04:18:23.571 [INFO ] [  5] Service started
+     2026-12-26 04:18:23.582 [INFO ] [  9] Autostart: activating last layout
+     2026-12-26 04:18:23.600 [INFO ] [  9] Activating layout 't' with 2 monitor(s) on none 1920x1080
+     2026-12-26 04:18:23.626 [INFO ] [  9] Started ScreenSplitterCompositor.exe --snapshot "C:\ProgramData\ScreenSplitter\display-snapshot.bin" (PID 2368, session 2)
+     2026-12-26 04:18:23.664 [INFO ] [  7] Started ScreenSplitterCompositor.exe --run "C:\ProgramData\ScreenSplitter\plan.txt" (PID 6716, session 2)
+ok   service tried to bring the layout back
+     2026-12-26 04:18:06.817 [INFO ] [  1] ===== App 1.3.2.0 started (PID 496, user runneradmin) =====
+     2026-12-26 04:18:09.170 [INFO ] [  1] Render test written to D:\a\ScreenSplitter\ScreenSplitter\windows-editor.png
+     2026-12-26 04:18:09.216 [INFO ] [  1] Render test written to D:\a\ScreenSplitter\ScreenSplitter\windows-editor-settings.png
+     2026-12-26 04:18:09.258 [INFO ] [  1] Render test written to D:\a\ScreenSplitter\ScreenSplitter\windows-editor-update.png
+     2026-12-26 04:18:10.760 [INFO ] [  1] ===== App 1.3.2.0 started (PID 2216, user runneradmin) =====
+     2026-12-26 04:18:22.773 [INFO ] [  1] ===== App 1.3.2.0 started (PID 7356, user runneradmin) =====
+== uninstall
+ok   program and service were removed
+== fresh installation
+     2026-12-26 04:18:38.094   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitter.exe -> 128
+     2026-12-26 04:18:38.135   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 1060
+     2026-12-26 04:18:38.188   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitterCompositor.exe -> 128
+     2026-12-26 04:18:43.712   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\Root\504B44F5AF4501BE1CBB3FB7EF074BD54FEDA52E') { exit 0 } else { exit
+     2026-12-26 04:18:43.775   Exec C:\Windows\system32\certutil.exe -f -addstore Root "C:\Program Files\ScreenSplitter\Driver\ScreenSplitter.cer" -> 0
+     2026-12-26 04:18:44.041   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\TrustedPublisher\504B44F5AF4501BE1CBB3FB7EF074BD54FEDA52E') { exit 0 }
+     2026-12-26 04:18:44.088   Exec C:\Windows\system32\certutil.exe -f -addstore TrustedPublisher "C:\Program Files\ScreenSplitter\Driver\ScreenSplitter.cer" -> 0
+     2026-12-26 04:18:44.480   Exec C:\Program Files\ScreenSplitter\sstool.exe install "C:\Program Files\ScreenSplitter\Driver\ScreenSplitterIdd.inf" -> 0
+     2026-12-26 04:18:44.527   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 1060
+     2026-12-26 04:18:44.559   Exec C:\Windows\system32\sc.exe create ScreenSplitter binPath= "\"C:\Program Files\ScreenSplitter\ScreenSplitter.Service.exe\"" start= auto DisplayName= "ScreenSplitter" -> 0
+     2026-12-26 04:18:44.590   Exec C:\Windows\system32\sc.exe description ScreenSplitter "Virtuelle Monitore auf einem physischen Bildschirm (ScreenSplitter)" -> 0
+     2026-12-26 04:18:44.637   Exec C:\Windows\system32\sc.exe failure ScreenSplitter reset= 86400 actions= restart/5000/restart/10000/restart/30000 -> 0
+     2026-12-26 04:18:44.808   Exec C:\Windows\system32\sc.exe start ScreenSplitter /restore -> 0
+ok   setup ended in time
+ok   setup ended with code 0
+     installed version: 1.3.1.0
+ok   service is running
+== update while the program is running
+WARNING: Waiting for service 'ScreenSplitter (ScreenSplitter)' to stop...
+WARNING: Waiting for service 'ScreenSplitter (ScreenSplitter)' to stop...
+WARNING: Waiting for service 'ScreenSplitter (ScreenSplitter)' to stop...
+WARNING: Waiting for service 'ScreenSplitter (ScreenSplitter)' to stop...
+ok   program is running before the update
+ok   updater arguments: /SILENT /NORESTART /UPDATE=1
+     2026-12-26 04:19:00.910   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitter.exe -> 0
+     2026-12-26 04:19:00.941   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 0
+     2026-12-26 04:19:00.988   Exec C:\Windows\system32\sc.exe stop ScreenSplitter -> 0
+     2026-12-26 04:19:01.035   Exec C:\Windows\system32\cmd.exe /C ""C:\Windows\system32\sc.exe" query ScreenSplitter | "C:\Windows\system32\find.exe" "STOPPED"" -> 0
+     2026-12-26 04:19:01.097   Exec C:\Windows\system32\taskkill.exe /F /IM ScreenSplitterCompositor.exe -> 128
+     2026-12-26 04:19:07.356   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\Root\6E77AE2226DC97176881D1002A292F91A265EA5B') { exit 0 } else { exit
+     2026-12-26 04:19:07.418   Exec C:\Windows\system32\certutil.exe -f -addstore Root "C:\Program Files\ScreenSplitter\Driver\ScreenSplitter.cer" -> 0
+     2026-12-26 04:19:07.700   Exec C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path 'Cert:\LocalMachine\TrustedPublisher\6E77AE2226DC97176881D1002A292F91A265EA5B') { exit 0 }
+     2026-12-26 04:19:07.762   Exec C:\Windows\system32\certutil.exe -f -addstore TrustedPublisher "C:\Program Files\ScreenSplitter\Driver\ScreenSplitter.cer" -> 0
+     2026-12-26 04:19:08.200   Exec C:\Program Files\ScreenSplitter\sstool.exe install "C:\Program Files\ScreenSplitter\Driver\ScreenSplitterIdd.inf" -> 0
+     2026-12-26 04:19:08.247   Exec C:\Windows\system32\sc.exe query ScreenSplitter -> 0
+     2026-12-26 04:19:08.278   Exec C:\Windows\system32\sc.exe config ScreenSplitter binPath= "\"C:\Program Files\ScreenSplitter\ScreenSplitter.Service.exe\"" start= auto DisplayName= "ScreenSplitter" -> 0
+     2026-12-26 04:19:08.310   Exec C:\Windows\system32\sc.exe description ScreenSplitter "Virtuelle Monitore auf einem physischen Bildschirm (ScreenSplitter)" -> 0
+     2026-12-26 04:19:08.357   Exec C:\Windows\system32\sc.exe failure ScreenSplitter reset= 86400 actions= restart/5000/restart/10000/restart/30000 -> 0
+     2026-12-26 04:19:08.451   Exec C:\Windows\system32\sc.exe start ScreenSplitter /restore -> 0
+ok   setup ended in time
+ok   setup ended with code 0
+ok   old program was ended
+ok   installed version is 1.3.2.0, setup is 1.3.2.0
+ok   new program is running
+ok   service is running
+     2026-12-26 04:18:23.600 [INFO ] [  9] Activating layout 't' with 2 monitor(s) on none 1920x1080
+     2026-12-26 04:18:23.626 [INFO ] [  9] Started ScreenSplitterCompositor.exe --snapshot "C:\ProgramData\ScreenSplitter\display-snapshot.bin" (PID 2368, session 2)
+     2026-12-26 04:18:23.664 [INFO ] [  7] Started ScreenSplitterCompositor.exe --run "C:\ProgramData\ScreenSplitter\plan.txt" (PID 6716, session 2)
+     2026-12-26 04:18:32.824 [INFO ] [  9] Service stopping
+     2026-12-26 04:18:33.886 [INFO ] [  7] Deactivating (activation failed)
+     2026-12-26 04:18:35.392 [INFO ] [  7] Started ScreenSplitterCompositor.exe --restore "C:\ProgramData\ScreenSplitter\display-snapshot.bin" (PID 7548, session 2)
+     2026-12-26 04:18:35.418 [ERROR] [  7] Autostart failed: Windows hat die Monitoranordnung nicht übernommen (Details im Compositor-Log).
+     2026-12-26 04:18:44.786 [INFO ] [  1] ===== Service 1.3.1.0 started (PID 6240, user runnervm4wwbs$) =====
+     2026-12-26 04:18:44.883 [INFO ] [  5] Service started
+     2026-12-26 04:18:44.894 [INFO ] [  9] Autostart: activating last layout
+     2026-12-26 04:18:44.908 [INFO ] [  9] Activating layout 't' with 2 monitor(s) on none 1920x1080
+     2026-12-26 04:18:44.912 [INFO ] [  7] Service stopping
+     2026-12-26 04:18:44.921 [INFO ] [  9] Started ScreenSplitterCompositor.exe --snapshot "C:\ProgramData\ScreenSplitter\display-snapshot.bin" (PID 1296, session 2)
+     2026-12-26 04:18:44.948 [INFO ] [  5] Started ScreenSplitterCompositor.exe --run "C:\ProgramData\ScreenSplitter\plan.txt" (PID 2844, session 2)
+     2026-12-26 04:18:54.950 [INFO ] [  5] Deactivating (activation failed)
+     2026-12-26 04:18:55.254 [INFO ] [  1] ===== Service 1.3.1.0 started (PID 7752, user runnervm4wwbs$) =====
+     2026-12-26 04:18:55.305 [INFO ] [  5] Service started
+     2026-12-26 04:18:55.307 [INFO ] [  9] Autostart: nothing to do
+     2026-12-26 04:19:00.987 [INFO ] [  7] Service stopping
+     2026-12-26 04:19:08.445 [INFO ] [  1] ===== Service 1.3.2.0 started (PID 1404, user runnervm4wwbs$) =====
+     2026-12-26 04:19:08.515 [INFO ] [  5] Service started
+     2026-12-26 04:19:08.525 [INFO ] [  9] Autostart: activating last layout
+     2026-12-26 04:19:08.541 [INFO ] [  9] Activating layout 't' with 2 monitor(s) on none 1920x1080
+     2026-12-26 04:19:08.555 [INFO ] [  9] Started ScreenSplitterCompositor.exe --snapshot "C:\ProgramData\ScreenSplitter\display-snapshot.bin" (PID 4864, session 2)
+     2026-12-26 04:19:08.581 [INFO ] [  9] Started ScreenSplitterCompositor.exe --run "C:\ProgramData\ScreenSplitter\plan.txt" (PID 916, session 2)
+ok   service tried to bring the layout back
+     2026-12-26 04:18:06.817 [INFO ] [  1] ===== App 1.3.2.0 started (PID 496, user runneradmin) =====
+     2026-12-26 04:18:09.170 [INFO ] [  1] Render test written to D:\a\ScreenSplitter\ScreenSplitter\windows-editor.png
+     2026-12-26 04:18:09.216 [INFO ] [  1] Render test written to D:\a\ScreenSplitter\ScreenSplitter\windows-editor-settings.png
+     2026-12-26 04:18:09.258 [INFO ] [  1] Render test written to D:\a\ScreenSplitter\ScreenSplitter\windows-editor-update.png
+     2026-12-26 04:18:10.760 [INFO ] [  1] ===== App 1.3.2.0 started (PID 2216, user runneradmin) =====
+     2026-12-26 04:18:22.773 [INFO ] [  1] ===== App 1.3.2.0 started (PID 7356, user runneradmin) =====
+     2026-12-26 04:18:55.689 [INFO ] [  1] ===== App 1.3.1.0 started (PID 2336, user runneradmin) =====
+     2026-12-26 04:19:07.460 [INFO ] [  1] ===== App 1.3.2.0 started (PID 7132, user runneradmin) =====
+== compositor 1.3.2.0
+WARNING: Waiting for service 'ScreenSplitter (ScreenSplitter)' to stop...
+WARNING: Waiting for service 'ScreenSplitter (ScreenSplitter)' to stop...
+     service stopped
+     display 1024 x 768 \\?\DISPLAY#MSH062E#5&1a097cd8&0&UID5527112#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}
+ok   a layout is active
+     physical (0,369)-(1024,1137)
+     virtual  (0,0)-(1024,369)
+     virtual  (0,-399)-(1024,0)
+ok   there are at least two virtual monitors
+ok   a fullscreen video fills one virtual monitor
+     position changes in 4 s: 0
+ok   and does not jump around afterwards
+ok   a window goes back to the monitor on which it was last
+ok   a minimized video stays minimized
+ok   a restored video fills one virtual monitor
+ok   a maximized window moves and stays maximized
+ok   without restoring or activating it
+ok   a program that did not react while loading is brought back too
+ok   the game has the focus
+     pointer escaped to (512,368)
+ok   a game that has not taken hold of the pointer yet does not lock it in
+ok   fullscreen game with a hidden pointer: the pointer stays inside
+ok   also in its menu, with a visible pointer
+ok   also after the game gave up its own rectangle
+ok   game in a window with a hidden pointer: the pointer stays inside
+     pointer escaped to (1023,-239)
+ok   with a visible pointer (menu) it can leave the window
+ok   the game is fullscreen again and holds the pointer
+ok   another program has the focus
+     pointer escaped to (512,368)
+ok   then the pointer is free at once
+ok   but it never reaches the physical display
+all tests passed
+ok   a layout is active
+ok   the program has the focus
+     pointer escaped to (1023,160)
+ok   Steam, browsers: the pointer can leave the window
+ok   the program has the focus
+     pointer escaped to (512,-399)
+ok   Steam, browsers: the pointer can leave a fullscreen window
+all tests passed
+ok   a layout is active
+ok   the physical display can be read
+ok   nearly every change arrives
+LATENCY quiet  average 42.6 ms  median 42.7  p90 49.4  max 51.0  (120 changes)
+ok   a layout is active
+ok   the physical display can be read
+ok   nearly every change arrives
+LATENCY busy   average 44.6 ms  median 43.5  p90 66.1  max 84.2  (120 changes)
+all tests passed
+     2026-12-26 04:19:22.709 [INFO ] [ 6616] ScreenSplitterCompositor 1.3.2 started: --snapshot (PID 2368)
+     2026-12-26 04:19:22.709 [INFO ] [ 6616] Display snapshot saved (1 paths) to C:\ProgramData\ScreenSplitter\display-snapshot.bin
+     2026-12-26 04:19:22.788 [INFO ] [ 2412] ScreenSplitterCompositor 1.3.2 started: --run (PID 1984)
+     2026-12-26 04:19:23.214 [INFO ] [ 2412] --- Layout applied: 3 active path(s)
+     2026-12-26 04:19:23.214 [INFO ] [ 2412]     \\.\DISPLAY1  1024x768 at (0,369)  target 5527112  \\?\DISPLAY#MSH062E#5&1a097cd8&0&UID5527112#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}
+     2026-12-26 04:19:23.214 [INFO ] [ 2412]     \\.\DISPLAY50  1024x369 at (0,0)  target 256  \\?\DISPLAY#SSP5353#1&28a6823a&1&UID256#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}
+     2026-12-26 04:19:23.214 [INFO ] [ 2412]     \\.\DISPLAY51  1024x399 at (0,-399)  target 257  \\?\DISPLAY#SSP5353#1&28a6823a&1&UID257#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}
+     2026-12-26 04:19:23.214 [INFO ] [ 2412] Layout active on \\.\DISPLAY1, 2 virtual monitor(s); desktop 'Default'
+     2026-12-26 04:19:23.230 [INFO ] [ 2412] Render adapter: Microsoft Basic Render Driver (LUID 00000000:00006599)
+     2026-12-26 04:19:23.234 [INFO ] [ 2412] GPU priority class 5 (5 = realtime, status 0x00000000), thread priority 0x00000000, window manager of Windows: -1
+     2026-12-26 04:19:23.246 [INFO ] [ 2412] Capture device created on Microsoft Basic Render Driver (LUID 00000000:00006658)
+     2026-12-26 04:19:23.250 [INFO ] [ 2412] \\.\DISPLAY50: GPU shared texture path
+     2026-12-26 04:19:23.250 [INFO ] [ 2412] Capturing \\.\DISPLAY50 (1024x369) on Microsoft Basic Render Driver -> physical (0,399)
+     2026-12-26 04:19:23.250 [INFO ] [ 2412] \\.\DISPLAY51: GPU shared texture path
+     2026-12-26 04:19:23.250 [INFO ] [ 2412] Capturing \\.\DISPLAY51 (1024x399) on Microsoft Basic Render Driver -> physical (0,0)
+     2026-12-26 04:19:23.250 [INFO ] [ 2412] Compositor initialized on desktop 'Default' (1024x768)
+     2026-12-26 04:19:23.250 [INFO ] [ 2412] Moved normal window 'ConsoleWindowClass' (31,738)-(1024,1074) -> monitor 0 (31,0)-(1024,329)
+     2026-12-26 04:19:26.094 [INFO ] [ 2412] Moved fullscreen window 'ScreenSplitterTestWindow' (0,369)-(1024,1137) -> monitor 0 (0,0)-(1024,369)
+     2026-12-26 04:19:34.084 [INFO ] [ 2412] Moved fullscreen window 'ScreenSplitterTestWindow' (0,369)-(1024,1137) -> monitor 1 (0,-399)-(1024,0)
+     2026-12-26 04:19:39.766 [INFO ] [ 2412] Moved maximized window 'ScreenSplitterTestWindow' (-8,361)-(1032,1105) -> monitor 0 (-8,-8)-(1032,337)
+     2026-12-26 04:19:42.391 [INFO ] [ 2412] Moved fullscreen window 'ScreenSplitterTestWindow' (0,369)-(1024,1137) -> monitor 0 (0,0)-(1024,369)
+     2026-12-26 04:19:44.578 [INFO ] [ 2412] Moved fullscreen window 'ScreenSplitterTestWindow' (0,369)-(1024,1137) -> monitor 0 (0,0)-(1024,369)
+     2026-12-26 04:19:48.726 [INFO ] [ 2412] 'game.exe / ScreenSplitterTestWindow' takes hold of the pointer
+     2026-12-26 04:19:48.726 [INFO ] [ 2412] Pointer stays in 'game.exe / ScreenSplitterTestWindow' (0,-399)-(1024,0)
+     2026-12-26 04:19:56.085 [INFO ] [ 2412] Pointer stays in 'game.exe / ScreenSplitterTestWindow' (60,-339)-(572,-140)
+     2026-12-26 04:20:04.027 [INFO ] [ 2412] Pointer stays in 'game.exe / ScreenSplitterTestWindow' (0,-399)-(1024,0)
+     2026-12-26 04:20:23.249 [INFO ] [ 2412] Stats: 4.5 fps presented, 3.6 captured frames/s, 2/2 monitors have content, cursor visible, longest present 0 ms
+     2026-12-26 04:19:14.335 [INFO ] [ 10] Service stopping
+     2026-12-26 04:19:18.800 [INFO ] [  9] Deactivating (activation failed)
+     2026-12-26 04:19:20.304 [INFO ] [  7] Started ScreenSplitterCompositor.exe --restore "C:\ProgramData\ScreenSplitter\display-snapshot.bin" (PID 7144, session 2)
+     2026-12-26 04:19:20.327 [ERROR] [  7] Autostart failed: Windows hat die Monitoranordnung nicht übernommen (Details im Compositor-Log).
+     2026-12-26 04:19:22.623 [INFO ] [  1] ===== Service 1.3.2.0 started (PID 3488, user runnervm4wwbs$) =====
+     2026-12-26 04:19:22.674 [INFO ] [  5] Service started
+     2026-12-26 04:19:22.682 [INFO ] [  9] Autostart: activating last layout
+     2026-12-26 04:19:22.694 [INFO ] [  9] Activating layout 'test' with 2 monitor(s) on test 1024x768
+     2026-12-26 04:19:22.704 [INFO ] [  9] Started ScreenSplitterCompositor.exe --snapshot "C:\ProgramData\ScreenSplitter\display-snapshot.bin" (PID 2368, session 2)
+     2026-12-26 04:19:22.728 [INFO ] [  7] Started ScreenSplitterCompositor.exe --run "C:\ProgramData\ScreenSplitter\plan.txt" (PID 1984, session 2)
+     2026-12-26 04:19:23.217 [INFO ] [  7] Compositor reports ready
+     2026-12-26 04:19:23.233 [INFO ] [  7] Layout 'test' confirmed and active
