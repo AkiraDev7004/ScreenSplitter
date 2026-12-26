@@ -6,12 +6,19 @@
 //    --live <copy.exe>  opens windows and moves the mouse while a layout is active.
 //                       For build servers and test machines, never on a PC in use.
 //    --free             the same for a program that is no game (pointer never locked in)
+//    --latency <x> <y>  time from a change on the main virtual monitor (at x, y of the
+//                       display) until it is on the physical display
 //    --window           helper of --live: one normal window of a program that is no game
 // ============================================================================
 #include "Placement.h"
 #include <cstdio>
+#include <algorithm>
+#include <cstdlib>
+#include <d3d11.h>
+#include <dxgi1_2.h>
 #include <functional>
 #include <string>
+#include <thread>
 
 using namespace ss;
 
@@ -358,6 +365,129 @@ namespace
     }
 }
 
+// How long does a change on a virtual monitor take until it is on the physical display?
+namespace
+{
+    LONGLONG Ticks() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
+
+    // One pixel of the physical display, read with Desktop Duplication.
+    struct PixelWatch
+    {
+        ComPtr<ID3D11Device> Device;
+        ComPtr<ID3D11DeviceContext> Context;
+        ComPtr<IDXGIOutputDuplication> Duplication;
+        ComPtr<ID3D11Texture2D> Pixel;
+
+        bool Open(const RECT& display)
+        {
+            ComPtr<IDXGIFactory1> factory;
+            CreateDXGIFactory1(IID_PPV_ARGS(&factory));
+            ComPtr<IDXGIAdapter1> adapter;
+            for (UINT i = 0; factory->EnumAdapters1(i, &adapter) == S_OK; ++i, adapter.Reset())
+            {
+                ComPtr<IDXGIOutput> output;
+                for (UINT j = 0; adapter->EnumOutputs(j, &output) == S_OK; ++j, output.Reset())
+                {
+                    DXGI_OUTPUT_DESC d{};
+                    output->GetDesc(&d);
+                    ComPtr<IDXGIOutput1> output1;
+                    if (!EqualRect(&d.DesktopCoordinates, &display) || FAILED(output.As(&output1))) continue;
+                    if (FAILED(D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &Device, nullptr, &Context))) return false;
+                    D3D11_TEXTURE2D_DESC t{ 1, 1, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, { 1, 0 }, D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ, 0 };
+                    return SUCCEEDED(output1->DuplicateOutput(Device.Get(), &Duplication)) && SUCCEEDED(Device->CreateTexture2D(&t, nullptr, &Pixel));
+                }
+            }
+            return false;
+        }
+
+        // Time of the picture in which the pixel has the wanted brightness, 0 after a second.
+        LONGLONG WaitFor(bool bright, UINT x, UINT y)
+        {
+            for (const ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end;)
+            {
+                DXGI_OUTDUPL_FRAME_INFO info{};
+                ComPtr<IDXGIResource> resource;
+                if (FAILED(Duplication->AcquireNextFrame(20, &info, &resource))) continue;
+                bool found = false;
+                ComPtr<ID3D11Texture2D> picture;
+                if (info.LastPresentTime.QuadPart && SUCCEEDED(resource.As(&picture)))
+                {
+                    D3D11_BOX box{ x, y, 0, x + 1, y + 1, 1 };
+                    Context->CopySubresourceRegion(Pixel.Get(), 0, 0, 0, 0, picture.Get(), 0, &box);
+                    D3D11_MAPPED_SUBRESOURCE m{};
+                    if (SUCCEEDED(Context->Map(Pixel.Get(), 0, D3D11_MAP_READ, 0, &m)))
+                    {
+                        found = (static_cast<const BYTE*>(m.pData)[0] > 127) == bright;
+                        Context->Unmap(Pixel.Get(), 0);
+                    }
+                }
+                Duplication->ReleaseFrame();
+                if (found) return info.LastPresentTime.QuadPart;
+            }
+            return 0;
+        }
+    };
+
+    // Other movement on the second monitor, so that the compositor is busy like in daily use.
+    void RunLatency(int planX, int planY, bool busy)
+    {
+        RECT target{};
+        HWND compositor = FindWindowW(L"ScreenSplitterCompositorWindow", nullptr);
+        Expect(compositor && GetWindowRect(compositor, &target), "a layout is active");
+        MONITORINFO mi{ sizeof(mi) };
+        GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi);
+        const RECT box{ mi.rcMonitor.left + 40, mi.rcMonitor.top + 40, mi.rcMonitor.left + 240, mi.rcMonitor.top + 240 };
+        Open(WS_POPUP, box, L"latency");
+        SetWindowPos(g_window.Hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        HWND other = busy ? CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE, ClassNameForTest(), L"busy", WS_POPUP | WS_VISIBLE, box.left + 400, box.top, 300, 200,
+                                            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr) : nullptr;
+        volatile bool stop = false;
+        std::thread painter([&]
+        {
+            for (int i = 0; other && !stop; ++i)
+            {
+                HDC dc = GetDC(other);
+                RECT r{ 0, 0, 300, 200 };
+                HBRUSH b = CreateSolidBrush(RGB(i * 7 % 255, 80, 80));
+                FillRect(dc, &r, b);
+                DeleteObject(b);
+                ReleaseDC(other, dc);
+                Sleep(7);
+            }
+        });
+        PixelWatch watch;
+        Expect(watch.Open(target), "the physical display can be read");
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        std::vector<double> ms;
+        srand(1);
+        for (int i = 0; !g_failed && i < 121; ++i)
+        {
+            const bool bright = (i & 1) == 0;
+            Pump(60 + rand() % 60);
+            HDC dc = GetDC(g_window.Hwnd);
+            RECT r{ 0, 0, 200, 200 };
+            const LONGLONG start = Ticks();
+            FillRect(dc, &r, (HBRUSH)GetStockObject(bright ? WHITE_BRUSH : BLACK_BRUSH));
+            GdiFlush();
+            ReleaseDC(g_window.Hwnd, dc);
+            const LONGLONG seen = watch.WaitFor(bright, (UINT)(planX + 140), (UINT)(planY + 140));
+            if (i > 0 && seen) ms.push_back((seen - start) * 1000.0 / f.QuadPart);
+        }
+        stop = true;
+        painter.join();
+        std::sort(ms.begin(), ms.end());
+        double sum = 0;
+        for (double m : ms) sum += m;
+        Expect(ms.size() > 100, "nearly every change arrives");
+        if (!ms.empty())
+            printf("LATENCY %s  average %.1f ms  median %.1f  p90 %.1f  max %.1f  (%zu changes)\n", busy ? "busy " : "quiet", sum / ms.size(), ms[ms.size() / 2],
+                   ms[ms.size() * 9 / 10], ms.back(), ms.size());
+        if (other) DestroyWindow(other);
+        Close();
+    }
+}
+
 // Started as a copy that is no game (name of Steam's window program).
 namespace
 {
@@ -400,6 +530,7 @@ int wmain(int argc, wchar_t** argv)
     }
     if (argc >= 3 && _wcsicmp(argv[1], L"--live") == 0) RunLive(argv[2]);
     else if (argc >= 2 && _wcsicmp(argv[1], L"--free") == 0) RunFree();
+    else if (argc >= 4 && _wcsicmp(argv[1], L"--latency") == 0) { RunLatency(_wtoi(argv[2]), _wtoi(argv[3]), false); RunLatency(_wtoi(argv[2]), _wtoi(argv[3]), true); }
     else TestCalculations();
     printf(g_failed ? "%d test(s) failed\n" : "all tests passed\n", g_failed);
     return g_failed ? 1 : 0;

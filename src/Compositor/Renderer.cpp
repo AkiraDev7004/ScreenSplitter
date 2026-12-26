@@ -40,12 +40,12 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
 )";
 
         bool LuidEqual(const LUID& a, const LUID& b) { return a.LowPart == b.LowPart && a.HighPart == b.HighPart; }
-        ULONGLONG QpcMs()
+        ULONGLONG QpcUs()
         {
             LARGE_INTEGER f, c;
             QueryPerformanceFrequency(&f);
             QueryPerformanceCounter(&c);
-            return (ULONGLONG)(c.QuadPart * 1000 / f.QuadPart);
+            return (ULONGLONG)(c.QuadPart / f.QuadPart * 1000000 + c.QuadPart % f.QuadPart * 1000000 / f.QuadPart);
         }
         LONGLONG LuidKey(const LUID& l) { return ((LONGLONG)l.HighPart << 32) | l.LowPart; }
 
@@ -110,8 +110,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         m_Height = (UINT)(layout.TargetDesktopRect.bottom - layout.TargetDesktopRect.top);
         m_DeviceLost = false;
         m_ForcePresent = true;
-        m_HaveFrameSlot = false;
-        m_LastPresentTick = GetTickCount64();
+        m_LastPresentUs = 0;
 
         HRESULT hr = CreateDXGIFactory2(0, IID_PPV_ARGS(&m_Factory));
         if (FAILED(hr)) { error = L"CreateDXGIFactory2: " + HrToString(hr); return false; }
@@ -141,7 +140,6 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         m_Cursor = CursorState{};
         m_Rtv.Reset();
         m_BackBuffer.Reset();
-        if (m_LatencyWait) { CloseHandle(m_LatencyWait); m_LatencyWait = nullptr; }
         m_SwapChain.Reset();
         m_Vs.Reset(); m_Ps.Reset(); m_Sampler.Reset(); m_Blend.Reset(); m_Constants.Reset();
         if (m_Context) { m_Context->ClearState(); m_Context->Flush(); }
@@ -207,12 +205,11 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
         desc.SampleDesc.Count = 1;
         desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-        desc.BufferCount = 2;
+        desc.BufferCount = 3;
         desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
-        // Low latency: at most ONE frame queued, and we wait until the queue is
-        // free before capturing, so every presented frame is as fresh as possible.
-        desc.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+        // Low latency: pictures are presented at once and replace an older one that is not on
+        // the screen yet. Nothing ever waits for the previous picture.
 
         ComPtr<IDXGIFactory2> factory;
         m_RenderAdapter->GetParent(IID_PPV_ARGS(&factory));
@@ -220,12 +217,6 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         if (FAILED(hr)) { error = L"CreateSwapChainForHwnd: " + HrToString(hr); return false; }
         factory->MakeWindowAssociation(m_Window, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
 
-        ComPtr<IDXGISwapChain2> sc2;
-        if (SUCCEEDED(m_SwapChain.As(&sc2)))
-        {
-            sc2->SetMaximumFrameLatency(1);
-            m_LatencyWait = sc2->GetFrameLatencyWaitableObject();
-        }
 
         hr = m_SwapChain->GetBuffer(0, IID_PPV_ARGS(&m_BackBuffer));
         if (FAILED(hr)) { error = L"GetBuffer: " + HrToString(hr); return false; }
@@ -704,11 +695,10 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         double secs = (now - m_StatsStart) / 1000.0;
         UINT withFrame = 0;
         for (const auto& s : m_Sources) if (s->HasFrame) ++withFrame;
-        SS_INFO(L"Stats: %.1f fps presented, %.1f captured frames/s, %u/%zu monitors have content, cursor %s, longest wait for the GPU %llu ms, %u over 40 ms",
+        SS_INFO(L"Stats: %.1f fps presented, %.1f captured frames/s, %u/%zu monitors have content, cursor %s, longest present %llu ms",
                 m_FramesPresented / secs, m_FramesCaptured / secs, withFrame, m_Sources.size(), m_Cursor.Visible ? L"visible" : L"hidden",
-                m_LongestWait, m_LateSlots);
+                m_LongestWait);
         m_LongestWait = 0;
-        m_LateSlots = 0;
         m_StatsStart = now;
         m_FramesPresented = 0;
         m_FramesCaptured = 0;
@@ -864,20 +854,9 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         if (presented) *presented = false;
         if (!m_SwapChain) return false;
 
-        // Wait until the swap chain can take a frame (max. 1 queued) so the
-        // content captured below is as recent as possible.
-        // The waitable object is a semaphore: it is released once per Present().
-        // It must therefore be waited on exactly ONCE per presented frame.
-        // Waiting again without having presented runs into the timeout and
-        // stalls the whole output (including the mouse pointer) for ~50 ms.
-        if (!m_HaveFrameSlot)
-        {
-            const ULONGLONG waitStart = QpcMs();
-            m_HaveFrameSlot = !m_LatencyWait || WaitForSingleObjectEx(m_LatencyWait, 40, TRUE) == WAIT_OBJECT_0 ||
-                              GetTickCount64() - m_LastPresentTick > 1000; // safety net (display off, occluded, ...)
-            m_LongestWait = std::max(m_LongestWait, QpcMs() - waitStart);
-            if (!m_HaveFrameSlot) { ++m_LateSlots; return true; }
-        }
+        // A picture that is waiting is replaced by the newer one, so more than two per refresh
+        // only cost GPU time.
+        if (QpcUs() - m_LastPresentUs < m_MinInterval) return true;
 
         for (auto& s : m_Sources) CaptureSourceFrame(*s);
         UpdateCursorLive();
@@ -939,15 +918,17 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
 
         DrawCursor();
 
-        HRESULT hr = m_SwapChain->Present(1, 0);
+        const ULONGLONG presentStart = QpcUs();
+        HRESULT hr = m_SwapChain->Present(0, 0);
+        const ULONGLONG presentEnd = QpcUs();
+        m_LongestWait = std::max(m_LongestWait, (presentEnd - presentStart) / 1000);
+        m_LastPresentUs = presentEnd;
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)
         {
             SS_ERROR(L"Device lost: %s", HrToString(m_Device->GetDeviceRemovedReason()).c_str());
             m_DeviceLost = true;
             return false;
         }
-        m_HaveFrameSlot = false;
-        m_LastPresentTick = GetTickCount64();
         ++m_FramesPresented;
         if (presented) *presented = true;
         LogStats();

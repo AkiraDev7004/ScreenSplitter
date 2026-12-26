@@ -21,7 +21,7 @@
 
 ## 1. Installation
 
-1. `ScreenSplitter-Setup-1.3.1.exe` ausführen und die UAC-Abfrage bestätigen.
+1. `ScreenSplitter-Setup-1.3.2.exe` ausführen und die UAC-Abfrage bestätigen.
 2. Option **„Mit Windows starten“** angehakt lassen, wenn das Layout nach jedem PC-Start automatisch aktiv sein soll.
 3. Das Setup installiert:
    - das Programm nach `C:\Program Files\ScreenSplitter`,

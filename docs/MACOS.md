@@ -34,7 +34,7 @@ bash macos/build.sh
 open artifacts/release
 ```
 
-Das Ergebnis ist `ScreenSplitter-1.3.1-macos-arm64.dmg`. Öffnen und ScreenSplitter in den Ordner *Programme* ziehen.
+Das Ergebnis ist `ScreenSplitter-1.3.2-macos-arm64.dmg`. Öffnen und ScreenSplitter in den Ordner *Programme* ziehen.
 
 ### Selbsttest
 

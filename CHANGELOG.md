@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] – 2026-12-26
+
+### Changed
+- Less delay between a change and the real screen: every picture is shown at once and replaces an older one that is
+  still waiting. Before, the compositor waited for the previous picture first, up to 50 ms while a game uses the
+  graphics card completely. Measured with a real layout: 36.5 ms → 29.8 ms on average, 72.5 ms → 62 ms with other
+  movement (Windows Server 2025); no difference on Windows Server 2022.
+
+### Tests
+- The build server measures the time from a change on a virtual monitor until it is on the physical display.
+
 ## [1.3.1] – 2026-12-26
 
 ### Fixed

@@ -65,6 +65,7 @@ $steam = Join-Path $env:TEMP 'Steam\bin\cef'
 New-Item -ItemType Directory -Path $steam -Force | Out-Null
 Copy-Item $TestProgram "$steam\steamwebhelper.exe" -Force
 if (Invoke-Test "$steam\steamwebhelper.exe" '--free') { $code = 1 }
+if (Invoke-Test $TestProgram "--latency 0 $top") { $code = 1 }
 
 if ($Screenshot) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing

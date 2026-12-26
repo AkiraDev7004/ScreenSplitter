@@ -109,9 +109,8 @@ namespace ss
         CursorState m_Cursor;
         bool m_ForcePresent = true;
         bool m_CursorShapeChanged = false;
-        HANDLE m_LatencyWait = nullptr;
-        bool m_HaveFrameSlot = false;      // latency semaphore acquired, Present() still due
-        ULONGLONG m_LastPresentTick = 0;
+        ULONGLONG m_LastPresentUs = 0;
+        static constexpr ULONGLONG m_MinInterval = 7000; // microseconds between two pictures
         bool m_LastCursorVisible = false;
         POINT m_LastCursorPos{};
 
@@ -119,8 +118,7 @@ namespace ss
         ULONGLONG m_StatsStart = 0;
         UINT m_FramesPresented = 0;
         UINT m_FramesCaptured = 0;
-        ULONGLONG m_LongestWait = 0;       // ms until the previous picture was on the screen
-        UINT m_LateSlots = 0;
+        ULONGLONG m_LongestWait = 0;       // ms
         void LogStats();
     };
 }
