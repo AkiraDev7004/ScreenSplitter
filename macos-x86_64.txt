@@ -1,0 +1,145 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+x86_64
+swift-driver version: 1.120.5 Apple Swift version 6.1.2 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)
+Target: x86_64-apple-macosx15.0
+Building for debugging...
+[0/13] /Users/runner/work/ScreenSplitter/ScreenSplitter/macos/Engine/.build/x86_64-apple-macosx/debug/ScreenSplitterEnginePackageTests.derived/runner.swift
+[0/13] Write sources
+[4/13] Write screensplitter-engine-entitlement.plist
+[4/13] Write sources
+[6/13] Write swift-version--79AA4F9932D1E87A.txt
+[7/17] Compiling CVirtualDisplay CVirtualDisplay.m
+[9/17] Compiling EngineCore Marker.swift
+[10/17] Emitting module EngineCore
+[11/17] Compiling EngineCore Geometry.swift
+[12/17] Compiling EngineCore Plan.swift
+[13/24] Compiling ScreenSplitterEngine WindowRescue.swift
+[14/25] Compiling ScreenSplitterEngine main.swift
+[15/25] Compiling ScreenSplitterEngine Capture.swift
+[16/25] Compiling ScreenSplitterEngine Displays.swift
+[17/25] Compiling ScreenSplitterEngine Engine.swift
+[18/25] Emitting module ScreenSplitterEngine
+[18/25] Write Objects.LinkFileList
+[19/25] Linking screensplitter-engine
+[20/25] Applying screensplitter-engine
+[22/25] Emitting module EngineCoreTests
+[23/25] Compiling EngineCoreTests EngineCoreTests.swift
+[24/27] Emitting module ScreenSplitterEnginePackageTests
+[25/27] Compiling ScreenSplitterEnginePackageTests runner.swift
+[25/27] Write Objects.LinkFileList
+[26/27] Linking ScreenSplitterEnginePackageTests
+Build complete! (40.29s)
+Test Suite 'All tests' started at 2026-12-26 04:14:58.085.
+Test Suite 'ScreenSplitterEnginePackageTests.xctest' started at 2026-12-26 04:14:58.087.
+Test Suite 'EngineCoreTests' started at 2026-12-26 04:14:58.087.
+Test Case '-[EngineCoreTests.EngineCoreTests testEverySingleCellErrorIsDetected]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testEverySingleCellErrorIsDetected]' passed (0.007 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testMainDisplayIsAtOrigin]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testMainDisplayIsAtOrigin]' passed (0.001 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testMarkerRejectsNormalContent]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testMarkerRejectsNormalContent]' passed (0.000 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testMarkerSurvivesColourChanges]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testMarkerSurvivesColourChanges]' passed (0.001 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testNonRetinaKeepsPixelSizes]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testNonRetinaKeepsPixelSizes]' passed (0.000 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testOtherDisplaysStayNeighboursAndNothingOverlaps]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testOtherDisplaysStayNeighboursAndNothingOverlaps]' passed (0.000 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testPhysicalDisplayIsNotBelowAMonitor]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testPhysicalDisplayIsNotBelowAMonitor]' passed (0.000 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testReadsLayoutFileWrittenByTheApp]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testReadsLayoutFileWrittenByTheApp]' passed (0.003 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testRejectsMonitorOutsideTheScreen]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testRejectsMonitorOutsideTheScreen]' passed (0.001 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testRetinaTvAsOnlyDisplay]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testRetinaTvAsOnlyDisplay]' passed (0.000 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testStreamMatching]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testStreamMatching]' passed (0.000 seconds).
+Test Case '-[EngineCoreTests.EngineCoreTests testWindowIsMovedCompletelyOntoTheMonitor]' started.
+Test Case '-[EngineCoreTests.EngineCoreTests testWindowIsMovedCompletelyOntoTheMonitor]' passed (0.000 seconds).
+Test Suite 'EngineCoreTests' passed at 2026-12-26 04:14:58.104.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.016 (0.017) seconds
+Test Suite 'ScreenSplitterEnginePackageTests.xctest' passed at 2026-12-26 04:14:58.104.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.016 (0.017) seconds
+Test Suite 'All tests' passed at 2026-12-26 04:14:58.104.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.016 (0.019) seconds
+◇ Test run started.
+↳ Testing Library Version: 124.4
+↳ Target Platform: x86_64-apple-macos14.0
+✔ Test run with 0 tests passed after 0.001 seconds.
+== engine (x86_64)
+Building for production...
+[0/6] Write sources
+[2/6] Write swift-version--79AA4F9932D1E87A.txt
+[3/7] Compiling CVirtualDisplay CVirtualDisplay.m
+[5/7] Compiling EngineCore Geometry.swift
+[6/8] Compiling ScreenSplitterEngine Capture.swift
+[6/8] Write Objects.LinkFileList
+[7/8] Linking screensplitter-engine
+Build complete! (28.74s)
+== app (osx-x64)
+== bundle
+== sign (-)
+artifacts/macos-x86_64/ScreenSplitter.app/Contents/MacOS/libHarfBuzzSharp.dylib: replacing existing signature
+artifacts/macos-x86_64/ScreenSplitter.app/Contents/MacOS/libAvaloniaNative.dylib: replacing existing signature
+artifacts/macos-x86_64/ScreenSplitter.app/Contents/MacOS/libSkiaSharp.dylib: replacing existing signature
+artifacts/macos-x86_64/ScreenSplitter.app: replacing existing signature
+== disk image
+done: artifacts/release/ScreenSplitter-1.3.2-macos-x86_64.dmg
+  Determining projects to restore...
+  Restored /Users/runner/work/ScreenSplitter/ScreenSplitter/src/ScreenSplitter.Core/ScreenSplitter.Core.csproj (in 137 ms).
+  Restored /Users/runner/work/ScreenSplitter/ScreenSplitter/tests/ScreenSplitter.Tests/ScreenSplitter.Tests.csproj (in 1.66 sec).
+  ScreenSplitter.Core -> /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/ScreenSplitter.Core/Release/net10.0/ScreenSplitter.Core.dll
+  ScreenSplitter.Tests -> /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/ScreenSplitter.Tests/Release/net10.0/ScreenSplitter.Tests.dll
+Test run for /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/ScreenSplitter.Tests/Release/net10.0/ScreenSplitter.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    49, Skipped:     0, Total:    49, Duration: 1 s - ScreenSplitter.Tests.dll (net10.0)
+  Determining projects to restore...
+  Restored /Users/runner/work/ScreenSplitter/ScreenSplitter/tests/FakeEngine/FakeEngine.csproj (in 296 ms).
+  Restored /Users/runner/work/ScreenSplitter/ScreenSplitter/src/ScreenSplitter.Desktop/ScreenSplitter.Desktop.csproj (in 1.15 sec).
+  Restored /Users/runner/work/ScreenSplitter/ScreenSplitter/tests/ScreenSplitter.Desktop.Tests/ScreenSplitter.Desktop.Tests.csproj (in 1.57 sec).
+  1 of 4 projects are up-to-date for restore.
+  ScreenSplitter.Core -> /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/ScreenSplitter.Core/Release/net10.0/ScreenSplitter.Core.dll
+  FakeEngine -> /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/FakeEngine/Release/net10.0/FakeEngine.dll
+  ScreenSplitter.Desktop -> /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/ScreenSplitter.Desktop/Release/net10.0/ScreenSplitter.dll
+  ScreenSplitter.Desktop.Tests -> /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/ScreenSplitter.Desktop.Tests/Release/net10.0/ScreenSplitter.Desktop.Tests.dll
+Test run for /Users/runner/work/ScreenSplitter/ScreenSplitter/bin/dotnet/ScreenSplitter.Desktop.Tests/Release/net10.0/ScreenSplitter.Desktop.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    20, Skipped:     0, Total:    20, Duration: 18 s - ScreenSplitter.Desktop.Tests.dll (net10.0)
+== list
+[{"id":25165824,"width":1920,"millimetersPerPixel":0.34794520025383935,"uuid":"19A6386A-27BA-6496-91F4-71DB1BBB8F8F","x":0,"scale":1,"y":0,"primary":true,"height":1080,"name":"Built-in Display","refreshHz":30}]
+== permission
+allowed
+== selftest
+{"event":"selftest","message":"displays ok, markers [\"0\", \"1\"], pictures 2\/2"}
+exit 0
+main display 19A6386A-27BA-6496-91F4-71DB1BBB8F8F 1920x1080
+height of the Dock: 85
+{"event":"ready"}
+ok   engine reports ready
+ok   three virtual displays exist
+ok   engine still runs
+ok   the Dock is on the main virtual display (70)
+[{"name":"Built-in Display","scale":1,"uuid":"19A6386A-27BA-6496-91F4-71DB1BBB8F8F","refreshHz":30,"millimetersPerPixel":0.34794520025383935,"width":1920,"height":1080,"y":-1080,"id":25165824,"x":1920,"primary":false}]
+
+{'19A6386A-27BA-6496-91F4-71DB1BBB8F8F': [1920, 1080, 1, 30]} {'19A6386A-27BA-6496-91F4-71DB1BBB8F8F': [1920, 1080, 1, 30]}
+ok   the physical display keeps its resolution
+ScreenSplit 1: 1200x1080 at 0,0
+Built-in Display: 1920x1080 at 1920,1080
+ScreenSplit 3: 720x544 at 1200,0
+ScreenSplit 2: 720x536 at 1200,544
+  pixelWidth: 1200	  pixelHeight: 1080
+  pixelWidth: 1920	  pixelHeight: 1080
+  pixelWidth: 720	  pixelHeight: 544
+  pixelWidth: 720	  pixelHeight: 536
+cpu of the engine:   2.6 %, memory: 14 MB
+ok   engine stops when the app closes the pipe
+ok   virtual displays are gone
+ok   arrangement is restored
+ok   starts a second time
+ok   same arrangement after switching at once
+macos/test-engine.sh: line 85:  4192 Killed: 9               "$E" run "$W/plan.json" < "$W/stdin2" > "$W/out2.txt" 2>&1
+ok   arrangement is restored after a crash
