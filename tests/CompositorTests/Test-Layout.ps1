@@ -67,6 +67,24 @@ Copy-Item $TestProgram "$steam\steamwebhelper.exe" -Force
 if (Invoke-Test "$steam\steamwebhelper.exe" '--free') { $code = 1 }
 if (Invoke-Test $TestProgram "--latency 0 $top") { $code = 1 }
 
+# Colour correction: the plan is changed like the service does it, the compositor follows at once.
+function Set-Picture([string]$Line) {
+    $plan = "$data\plan.txt"
+    $lines = @(Get-Content $plan | Where-Object { $_ -notmatch '^picture' }) + $Line
+    [IO.File]::WriteAllLines("$plan.new", $lines)
+    Move-Item "$plan.new" $plan -Force
+}
+foreach ($c in @(
+        @('picture 50 50 100 50', '64 128 200', 'unchanged'),
+        @('picture 50 50 200 50', '128 181 226', 'gamma 2.0'),
+        @('picture 60 50 100 50', '90 154 226', 'brighter'),
+        @('picture 50 50 100 0', '120 120 120', 'grey'),
+        @('picture 50 50 100 50', '64 128 200', 'unchanged again'))) {
+    Write-Host "     colours: $($c[2])"
+    Set-Picture $c[0]
+    if (Invoke-Test $TestProgram "--colour 0 $top $($c[1])") { $code = 1 }
+}
+
 if ($Screenshot) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $v = [Windows.Forms.SystemInformation]::VirtualScreen

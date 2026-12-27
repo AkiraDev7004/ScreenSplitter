@@ -126,6 +126,35 @@
                         <TextBlock x:Name="UpdateText" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,6" />
                         <Button x:Name="UpdateButton" Content="Jetzt suchen" HorizontalAlignment="Left" Click="UpdateButton_Click" />
 
+                        <TextBlock Text="BILD" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"
+                                   Text="Ersetzt die Farbregler der NVIDIA-Systemsteuerung, solange ein Layout aktiv ist." />
+                        <DockPanel Margin="0,8,0,0" ToolTip="Höher = dunkle Stellen werden heller">
+                            <TextBlock x:Name="GammaText" DockPanel.Dock="Right" Width="36" TextAlignment="Right" />
+                            <TextBlock Text="Gamma" Width="76" Foreground="{StaticResource MutedBrush}" />
+                            <Slider x:Name="GammaSlider" Minimum="30" Maximum="280" SmallChange="1" LargeChange="5" IsMoveToPointEnabled="True"
+                                    ValueChanged="Picture_ValueChanged" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0" ToolTip="50 = unverändert">
+                            <TextBlock x:Name="BrightnessText" DockPanel.Dock="Right" Width="36" TextAlignment="Right" />
+                            <TextBlock Text="Helligkeit" Width="76" Foreground="{StaticResource MutedBrush}" />
+                            <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsMoveToPointEnabled="True"
+                                    ValueChanged="Picture_ValueChanged" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0" ToolTip="50 = unverändert">
+                            <TextBlock x:Name="ContrastText" DockPanel.Dock="Right" Width="36" TextAlignment="Right" />
+                            <TextBlock Text="Kontrast" Width="76" Foreground="{StaticResource MutedBrush}" />
+                            <Slider x:Name="ContrastSlider" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsMoveToPointEnabled="True"
+                                    ValueChanged="Picture_ValueChanged" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0" ToolTip="50 = unverändert, 0 = grau">
+                            <TextBlock x:Name="VibranceText" DockPanel.Dock="Right" Width="36" TextAlignment="Right" />
+                            <TextBlock Text="Farbe" Width="76" Foreground="{StaticResource MutedBrush}" />
+                            <Slider x:Name="VibranceSlider" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsMoveToPointEnabled="True"
+                                    ValueChanged="Picture_ValueChanged" />
+                        </DockPanel>
+                        <Button Content="Zurücksetzen" HorizontalAlignment="Left" Margin="0,10,0,0" Click="PictureReset_Click" />
+
                         <TextBlock Text="BEDIENUNG" Style="{StaticResource SectionHeader}" />
                         <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" LineHeight="18">
                             • Auf freier Fläche ziehen: neuer Monitor<LineBreak />

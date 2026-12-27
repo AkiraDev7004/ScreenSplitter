@@ -27,6 +27,32 @@ public sealed class AppSettings
 
     /// <summary>Windows: the mouse pointer cannot leave a game that has the focus.</summary>
     public bool LockCursorInGames { get; set; } = true;
+
+    /// <summary>Windows: colours of the whole screen, same scales as the control panel of NVIDIA.</summary>
+    public PictureSettings Picture { get; set; } = new();
+}
+
+/// <summary>
+/// Brightness, contrast, gamma and vibrance. The compositor applies them, because the colour
+/// settings of the graphics driver do not reach the virtual monitors.
+/// </summary>
+public sealed class PictureSettings
+{
+    /// <summary>0 to 100, 50 = unchanged.</summary>
+    public int Brightness { get; set; } = 50;
+
+    /// <summary>0 to 100, 50 = unchanged.</summary>
+    public int Contrast { get; set; } = 50;
+
+    /// <summary>Gamma in percent, 30 to 280, 100 = unchanged. Higher values brighten dark areas.</summary>
+    public int Gamma { get; set; } = 100;
+
+    /// <summary>0 (grey) to 100, 50 = unchanged.</summary>
+    public int Vibrance { get; set; } = 50;
+
+    /// <summary>The line for the plan of the compositor, always within the limits.</summary>
+    public string ToPlanLine() => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"picture {Math.Clamp(Brightness, 0, 100)} {Math.Clamp(Contrast, 0, 100)} {Math.Clamp(Gamma, 30, 280)} {Math.Clamp(Vibrance, 0, 100)}");
 }
 
 /// <summary>

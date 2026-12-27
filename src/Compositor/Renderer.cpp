@@ -37,6 +37,15 @@ VSOut vs(uint id : SV_VertexID)
 Texture2D tex : register(t0);
 SamplerState smp : register(s0);
 float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
+
+cbuffer P : register(b0) { float brightness; float contrast; float gamma; float saturation; };
+float4 colour(VSOut i) : SV_Target
+{
+    float3 c = tex.Load(int3(i.pos.xy, 0)).rgb;
+    c = lerp(dot(c, float3(0.2126, 0.7152, 0.0722)).xxx, c, saturation);
+    c = saturate((c - 0.5) * contrast + 0.5 + brightness);
+    return float4(pow(c, 1.0 / gamma), 1);
+}
 )";
 
         bool LuidEqual(const LUID& a, const LUID& b) { return a.LowPart == b.LowPart && a.HighPart == b.HighPart; }
@@ -141,6 +150,8 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         m_Rtv.Reset();
         m_BackBuffer.Reset();
         m_SwapChain.Reset();
+        m_SceneSrv.Reset(); m_SceneRtv.Reset(); m_Scene.Reset();
+        m_ColourPs.Reset(); m_ColourConstants.Reset();
         m_Vs.Reset(); m_Ps.Reset(); m_Sampler.Reset(); m_Blend.Reset(); m_Constants.Reset();
         if (m_Context) { m_Context->ClearState(); m_Context->Flush(); }
         m_Context.Reset();
@@ -259,6 +270,88 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
         m_Device->CreateBuffer(&cb, nullptr, &m_Constants);
         return m_Vs && m_Ps && m_Sampler && m_Blend && m_Constants;
+    }
+
+    // ------------------------------------------------------ colour correction
+    // The colour settings of the graphics driver do not reach the virtual monitors,
+    // so the compositor corrects the finished picture itself.
+    void Renderer::SetPicture(const Picture& picture)
+    {
+        if (picture == m_Picture) return;
+        m_Picture = picture;
+        m_ForcePresent = true;
+        SS_INFO(L"Picture: brightness %d, contrast %d, gamma %.2f, vibrance %d", picture.Brightness, picture.Contrast,
+                picture.Gamma / 100.0, picture.Vibrance);
+    }
+
+    bool Renderer::PrepareScene()
+    {
+        if (m_Picture.Neutral())
+        {
+            m_SceneSrv.Reset(); m_SceneRtv.Reset(); m_Scene.Reset();
+            return false;
+        }
+        if (m_SceneSrv && m_ColourPs && m_ColourConstants) return true;
+
+        ComPtr<ID3DBlob> code, errors;
+        if (FAILED(D3DCompile(kShaderSource, strlen(kShaderSource), "colour", nullptr, nullptr, "colour", "ps_4_0", 0, 0, &code, &errors)) ||
+            FAILED(m_Device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &m_ColourPs)))
+        {
+            SS_ERROR(L"Colour shader: %S", errors ? static_cast<const char*>(errors->GetBufferPointer()) : "not created");
+            m_Picture = Picture{};
+            return false;
+        }
+
+        D3D11_BUFFER_DESC cb = {};
+        cb.ByteWidth = 16;
+        cb.Usage = D3D11_USAGE_DEFAULT;
+        cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        D3D11_TEXTURE2D_DESC td = {};
+        td.Width = m_Width;
+        td.Height = m_Height;
+        td.MipLevels = td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        HRESULT hr = m_Device->CreateBuffer(&cb, nullptr, &m_ColourConstants);
+        if (SUCCEEDED(hr)) hr = m_Device->CreateTexture2D(&td, nullptr, &m_Scene);
+        if (SUCCEEDED(hr)) hr = m_Device->CreateRenderTargetView(m_Scene.Get(), nullptr, &m_SceneRtv);
+        if (SUCCEEDED(hr)) hr = m_Device->CreateShaderResourceView(m_Scene.Get(), nullptr, &m_SceneSrv);
+        if (FAILED(hr))
+        {
+            SS_ERROR(L"Colour correction not possible: %s", HrToString(hr).c_str());
+            m_Picture = Picture{};
+            m_SceneSrv.Reset(); m_SceneRtv.Reset(); m_Scene.Reset();
+            return false;
+        }
+        return true;
+    }
+
+    void Renderer::DrawScene()
+    {
+        const float values[4] = { (m_Picture.Brightness - 50) / 100.0f, m_Picture.Contrast / 50.0f,
+                                  m_Picture.Gamma / 100.0f, m_Picture.Vibrance / 50.0f };
+        m_Context->UpdateSubresource(m_ColourConstants.Get(), 0, nullptr, values, 0, 0);
+        const float full[4] = { -1, 1, 1, -1 };
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (FAILED(m_Context->Map(m_Constants.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+        memcpy(mapped.pData, full, sizeof(full));
+        m_Context->Unmap(m_Constants.Get(), 0);
+
+        D3D11_VIEWPORT vp = { 0, 0, (float)m_Width, (float)m_Height, 0, 1 };
+        m_Context->RSSetViewports(1, &vp);
+        m_Context->OMSetRenderTargets(1, m_Rtv.GetAddressOf(), nullptr);
+        m_Context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+        m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+        m_Context->IASetInputLayout(nullptr);
+        m_Context->VSSetShader(m_Vs.Get(), nullptr, 0);
+        m_Context->VSSetConstantBuffers(0, 1, m_Constants.GetAddressOf());
+        m_Context->PSSetShader(m_ColourPs.Get(), nullptr, 0);
+        m_Context->PSSetConstantBuffers(0, 1, m_ColourConstants.GetAddressOf());
+        m_Context->PSSetShaderResources(0, 1, m_SceneSrv.GetAddressOf());
+        m_Context->Draw(4, 0);
+        ID3D11ShaderResourceView* none = nullptr; // it is the target of the next picture
+        m_Context->PSSetShaderResources(0, 1, &none);
     }
 
     // ----------------------------------------------------------------- capture
@@ -807,7 +900,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         }
     }
 
-    void Renderer::DrawCursor()
+    void Renderer::DrawCursor(ID3D11RenderTargetView* target)
     {
         if (!m_Cursor.Visible || !m_Cursor.View) return;
 
@@ -836,7 +929,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
 
         D3D11_VIEWPORT vp = { 0, 0, (float)m_Width, (float)m_Height, 0, 1 };
         m_Context->RSSetViewports(1, &vp);
-        m_Context->OMSetRenderTargets(1, m_Rtv.GetAddressOf(), nullptr);
+        m_Context->OMSetRenderTargets(1, &target, nullptr);
         m_Context->OMSetBlendState(m_Blend.Get(), nullptr, 0xFFFFFFFF);
         m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
         m_Context->IASetInputLayout(nullptr);
@@ -880,8 +973,11 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
         for (auto& s : m_Sources) s->Updated = false;
 
         // FLIP_DISCARD: the back buffer content is undefined, redraw everything.
+        const bool corrected = PrepareScene();
+        ID3D11Texture2D* target = corrected ? m_Scene.Get() : m_BackBuffer.Get();
+        ID3D11RenderTargetView* targetView = corrected ? m_SceneRtv.Get() : m_Rtv.Get();
         const float black[4] = { 0, 0, 0, 1 };
-        m_Context->ClearRenderTargetView(m_Rtv.Get(), black);
+        m_Context->ClearRenderTargetView(targetView, black);
 
         for (auto& s : m_Sources)
         {
@@ -902,7 +998,7 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
                 box.bottom = std::min(box.bottom, d.Height);
                 if (s->MutexOnRender->AcquireSync(0, 16) == S_OK)
                 {
-                    m_Context->CopySubresourceRegion(m_BackBuffer.Get(), 0, (UINT)p.X, (UINT)p.Y, 0, s->SharedOnRender.Get(), 0, &box);
+                    m_Context->CopySubresourceRegion(target, 0, (UINT)p.X, (UINT)p.Y, 0, s->SharedOnRender.Get(), 0, &box);
                     s->MutexOnRender->ReleaseSync(0);
                 }
             }
@@ -912,11 +1008,12 @@ float4 ps(VSOut i) : SV_Target { return tex.Sample(smp, i.uv); }
                 s->RenderTexture->GetDesc(&d);
                 box.right = std::min(box.right, d.Width);
                 box.bottom = std::min(box.bottom, d.Height);
-                m_Context->CopySubresourceRegion(m_BackBuffer.Get(), 0, (UINT)p.X, (UINT)p.Y, 0, s->RenderTexture.Get(), 0, &box);
+                m_Context->CopySubresourceRegion(target, 0, (UINT)p.X, (UINT)p.Y, 0, s->RenderTexture.Get(), 0, &box);
             }
         }
 
-        DrawCursor();
+        DrawCursor(targetView);
+        if (corrected) DrawScene();
 
         const ULONGLONG presentStart = QpcUs();
         HRESULT hr = m_SwapChain->Present(0, 0);

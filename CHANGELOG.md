@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] – 2026-12-27
+
+### Added
+- **Gamma, brightness, contrast and colour** for the whole screen (Windows, section *Bild* in the editor). They replace
+  the colour sliders of the NVIDIA control panel, which have no visible effect while a layout is active. The compositor
+  corrects the finished picture on the graphics card; unchanged settings cost nothing. Streams and screenshots of a
+  virtual monitor keep the original colours.
+
+### Tests
+- The build server checks the colours on the display of a real layout.
+
 ## [1.3.2] – 2026-12-26
 
 ### Changed

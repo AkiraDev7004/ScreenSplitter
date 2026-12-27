@@ -126,6 +126,20 @@ public class LayoutTests
     }
 
     [Fact]
+    public void Picture_IsUnchangedByDefaultAndLimited()
+    {
+        Assert.Equal("picture 50 50 100 50", new AppSettings().Picture.ToPlanLine());
+        Assert.Equal("picture 0 100 280 70", new PictureSettings { Brightness = -4, Contrast = 300, Gamma = 999, Vibrance = 70 }.ToPlanLine());
+
+        // Settings of older versions know no colours.
+        var old = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"gridSize\":20}", LayoutStore.JsonOptions)!;
+        Assert.Equal("picture 50 50 100 50", old.Picture.ToPlanLine());
+        old.Picture.Gamma = 150;
+        var again = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(System.Text.Json.JsonSerializer.Serialize(old, LayoutStore.JsonOptions), LayoutStore.JsonOptions)!;
+        Assert.Equal("picture 50 50 150 50", again.Picture.ToPlanLine());
+    }
+
+    [Fact]
     public void ToFileName_RemovesInvalidCharacters()
     {
         Assert.Equal("a_b_c.json", LayoutStore.ToFileName("a/b:c"));

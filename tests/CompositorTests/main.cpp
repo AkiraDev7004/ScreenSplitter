@@ -8,14 +8,17 @@
 //    --free             the same for a program that is no game (pointer never locked in)
 //    --latency <x> <y>  time from a change on the main virtual monitor (at x, y of the
 //                       display) until it is on the physical display
+//    --colour <x> <y> <r> <g> <b>  a window in RGB(64,128,200) arrives there in this colour
 //    --window           helper of --live: one normal window of a program that is no game
 // ============================================================================
 #include "Placement.h"
+#include "Plan.h"
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
 #include <d3d11.h>
 #include <dxgi1_2.h>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <thread>
@@ -72,6 +75,26 @@ namespace
 
         for (const auto& m : l.Monitors)
             Expect(!IsOnTarget(l, m.DesktopRect) && !IsStretched(l, m.DesktopRect), "a fullscreen window on a virtual monitor is left alone");
+
+        // ---- colours in the plan
+        wchar_t folder[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, folder);
+        const std::wstring file = std::wstring(folder) + L"ScreenSplitter-test-plan.txt";
+        const auto load = [&](const char* line)
+        {
+            std::ofstream(file) << "version 1\ntarget test\n" << line << "\nmonitor 0 1 0 1 0 0 100 100 1\n";
+            Plan plan;
+            std::wstring error;
+            Expect(plan.Load(file, error), "a plan can be read");
+            return plan.Colours;
+        };
+        Expect(load("lockcursor 1").Neutral(), "a plan without colours changes nothing");
+        const Picture p = load("picture 60 40 180 70");
+        Expect(p.Brightness == 60 && p.Contrast == 40 && p.Gamma == 180 && p.Vibrance == 70, "the colours are read");
+        const Picture wrong = load("picture -5 400 0 999");
+        Expect(wrong.Brightness == 0 && wrong.Contrast == 100 && wrong.Gamma == 30 && wrong.Vibrance == 100, "wrong colours are limited");
+        Expect(load("picture 60").Neutral(), "an incomplete line changes nothing");
+        DeleteFileW(file.c_str());
 
         // ---- maximized and normal windows
         const RECT maximized = PlaceWindow(RECT{ -1008, 1312, 2848, 3440 }, WindowKind::Maximized, RECT{ -1000, 1320, 2840, 3432 }, primary, primaryWork);
@@ -400,6 +423,36 @@ namespace
             return false;
         }
 
+        // The colour of the pixel once it has the wanted value, otherwise the last one seen.
+        COLORREF Colour(UINT x, UINT y, COLORREF wanted)
+        {
+            const auto near1 = [](int a, int b) { return std::abs(a - b) <= 2; };
+            COLORREF seen = 0;
+            for (const ULONGLONG end = GetTickCount64() + 4000; GetTickCount64() < end;)
+            {
+                DXGI_OUTDUPL_FRAME_INFO info{};
+                ComPtr<IDXGIResource> resource;
+                ComPtr<ID3D11Texture2D> picture;
+                Pump(10);
+                if (FAILED(Duplication->AcquireNextFrame(20, &info, &resource))) continue;
+                D3D11_MAPPED_SUBRESOURCE m{};
+                if (SUCCEEDED(resource.As(&picture)))
+                {
+                    D3D11_BOX box{ x, y, 0, x + 1, y + 1, 1 };
+                    Context->CopySubresourceRegion(Pixel.Get(), 0, 0, 0, 0, picture.Get(), 0, &box);
+                    if (SUCCEEDED(Context->Map(Pixel.Get(), 0, D3D11_MAP_READ, 0, &m)))
+                    {
+                        const BYTE* b = static_cast<const BYTE*>(m.pData);
+                        seen = RGB(b[2], b[1], b[0]);
+                        Context->Unmap(Pixel.Get(), 0);
+                    }
+                }
+                Duplication->ReleaseFrame();
+                if (near1(GetRValue(seen), GetRValue(wanted)) && near1(GetGValue(seen), GetGValue(wanted)) && near1(GetBValue(seen), GetBValue(wanted))) return wanted;
+            }
+            return seen;
+        }
+
         // Time of the picture in which the pixel has the wanted brightness, 0 after a second.
         LONGLONG WaitFor(bool bright, UINT x, UINT y)
         {
@@ -488,6 +541,38 @@ namespace
     }
 }
 
+// Is the colour correction of the compositor visible on the physical display?
+namespace
+{
+    void RunColour(int planX, int planY, COLORREF wanted)
+    {
+        RECT target{};
+        HWND compositor = FindWindowW(L"ScreenSplitterCompositorWindow", nullptr);
+        Expect(compositor && GetWindowRect(compositor, &target), "a layout is active");
+        MONITORINFO mi{ sizeof(mi) };
+        GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi);
+        Open(WS_POPUP, RECT{ mi.rcMonitor.left + 40, mi.rcMonitor.top + 40, mi.rcMonitor.left + 240, mi.rcMonitor.top + 240 }, L"colour");
+        SetWindowPos(g_window.Hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        Pump(300);
+        HDC dc = GetDC(g_window.Hwnd);
+        const RECT r{ 0, 0, 200, 200 };
+        HBRUSH brush = CreateSolidBrush(RGB(64, 128, 200));
+        FillRect(dc, &r, brush);
+        GdiFlush();
+        DeleteObject(brush);
+        ReleaseDC(g_window.Hwnd, dc);
+        PixelWatch watch;
+        Expect(watch.Open(target), "the physical display can be read");
+        if (!g_failed)
+        {
+            const COLORREF seen = watch.Colour((UINT)(planX + 140), (UINT)(planY + 140), wanted);
+            printf("     wanted %d %d %d, on the display %d %d %d\n", GetRValue(wanted), GetGValue(wanted), GetBValue(wanted), GetRValue(seen), GetGValue(seen), GetBValue(seen));
+            Expect(seen == wanted, "the colour on the display is right");
+        }
+        Close();
+    }
+}
+
 // Started as a copy that is no game (name of Steam's window program).
 namespace
 {
@@ -531,6 +616,7 @@ int wmain(int argc, wchar_t** argv)
     if (argc >= 3 && _wcsicmp(argv[1], L"--live") == 0) RunLive(argv[2]);
     else if (argc >= 2 && _wcsicmp(argv[1], L"--free") == 0) RunFree();
     else if (argc >= 4 && _wcsicmp(argv[1], L"--latency") == 0) { RunLatency(_wtoi(argv[2]), _wtoi(argv[3]), false); RunLatency(_wtoi(argv[2]), _wtoi(argv[3]), true); }
+    else if (argc >= 7 && _wcsicmp(argv[1], L"--colour") == 0) RunColour(_wtoi(argv[2]), _wtoi(argv[3]), RGB(_wtoi(argv[4]), _wtoi(argv[5]), _wtoi(argv[6])));
     else TestCalculations();
     printf(g_failed ? "%d test(s) failed\n" : "all tests passed\n", g_failed);
     return g_failed ? 1 : 0;

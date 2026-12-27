@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ScreenSplitter contributors. MIT License.
 // ============================================================================
 #include "Plan.h"
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -56,6 +57,18 @@ namespace ss
                 int on = 1;
                 in >> on;
                 LockCursor = on != 0;
+            }
+            else if (key == "picture")
+            {
+                Picture p;
+                in >> p.Brightness >> p.Contrast >> p.Gamma >> p.Vibrance;
+                if (!in.fail())
+                {
+                    Colours.Brightness = std::clamp(p.Brightness, 0, 100);
+                    Colours.Contrast = std::clamp(p.Contrast, 0, 100);
+                    Colours.Gamma = std::clamp(p.Gamma, 30, 280);
+                    Colours.Vibrance = std::clamp(p.Vibrance, 0, 100);
+                }
             }
             else if (key == "monitor")
             {

@@ -70,6 +70,7 @@ public partial class MainWindow : Window
         GridCombo.SelectedIndex = Math.Max(0, Array.IndexOf(GridSizes, settings.GridSize));
         AutostartCheck.IsChecked = settings.StartWithWindows;
         LockCursorCheck.IsChecked = settings.LockCursorInGames;
+        ShowPicture(settings.Picture ?? new PictureSettings());
         _suppressEvents = false;
         Canvas.GridSize = settings.GridSize;
 
@@ -475,6 +476,55 @@ public partial class MainWindow : Window
             ? (value ? "In Spielen bleibt die Maus im Spiel. Mit Alt+Tab kommst du heraus." : "Die Maus wird in Spielen nicht mehr festgehalten.")
             : "Einstellung konnte nicht gespeichert werden (Dienst nicht erreichbar).", !ok);
     }
+
+    // ====================================================================== picture
+    private DispatcherTimer? _pictureTimer;
+
+    private void ShowPicture(PictureSettings p)
+    {
+        GammaSlider.Value = p.Gamma;
+        BrightnessSlider.Value = p.Brightness;
+        ContrastSlider.Value = p.Contrast;
+        VibranceSlider.Value = p.Vibrance;
+        ShowPictureNumbers();
+    }
+
+    private void ShowPictureNumbers()
+    {
+        GammaText.Text = (GammaSlider.Value / 100).ToString("0.00");
+        BrightnessText.Text = BrightnessSlider.Value.ToString("0");
+        ContrastText.Text = ContrastSlider.Value.ToString("0");
+        VibranceText.Text = VibranceSlider.Value.ToString("0");
+    }
+
+    private void Picture_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded || _suppressEvents) return;
+        ShowPictureNumbers();
+        // While a slider moves the picture follows about ten times a second.
+        if (_pictureTimer == null)
+        {
+            _pictureTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            _pictureTimer.Tick += PictureTimer_Tick;
+        }
+        if (!_pictureTimer.IsEnabled) _pictureTimer.Start();
+    }
+
+    private async void PictureTimer_Tick(object? sender, EventArgs e)
+    {
+        _pictureTimer!.Stop();
+        var picture = new PictureSettings
+        {
+            Gamma = (int)Math.Round(GammaSlider.Value),
+            Brightness = (int)Math.Round(BrightnessSlider.Value),
+            Contrast = (int)Math.Round(ContrastSlider.Value),
+            Vibrance = (int)Math.Round(VibranceSlider.Value),
+        };
+        bool ok = await ((App)Application.Current).UpdateSettingsAsync(s => s.Picture = picture);
+        if (!ok) SetStatus("Einstellung konnte nicht gespeichert werden (Dienst nicht erreichbar).", true);
+    }
+
+    private void PictureReset_Click(object sender, RoutedEventArgs e) => ShowPicture(new PictureSettings());
 
     // ====================================================================== updates
     private UpdateController? _updates;

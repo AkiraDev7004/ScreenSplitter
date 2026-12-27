@@ -217,6 +217,7 @@ namespace
                 layout.TargetGdiName.c_str(), layout.Monitors.size(), currentDesktop.c_str());
 
         Renderer renderer;
+        renderer.SetPicture(plan.Colours);
         HWND window = nullptr;
         bool needInit = true;
         CursorGuard cursor;
@@ -224,6 +225,7 @@ namespace
         ULONGLONG lastForegroundCheck = 0;
         ULONGLONG planTime = LastWrite(planFile);
         ULONGLONG lastSecond = 0;
+        ULONGLONG lastPlanCheck = 0;
         ULONGLONG lastDesktopCheck = 0;
         ULONGLONG lastPresent = 0;
         // Normal timeouts have ~15.6 ms granularity - far too coarse for 60 fps.
@@ -389,15 +391,22 @@ namespace
                 if (userDesktop) windows.Scan(layout);
                 KeepOnTop(window, layout.TargetDesktopRect);
 
-                // The service rewrites the file when the user changes the setting.
+            }
+            if (now - lastPlanCheck >= 100)
+            {
+                lastPlanCheck = now;
+
+                // The service rewrites the file when the user changes a setting.
                 Plan changed;
                 std::wstring ignored;
                 const ULONGLONG written = LastWrite(planFile);
                 if (written != planTime && changed.Load(planFile, ignored))
                 {
                     planTime = written;
+                    renderer.SetPicture(changed.Colours);
+                    if (plan.LockCursor != changed.LockCursor)
+                        SS_INFO(L"Hold the pointer in games: %s", changed.LockCursor ? L"on" : L"off");
                     plan.LockCursor = changed.LockCursor;
-                    SS_INFO(L"Hold the pointer in games: %s", plan.LockCursor ? L"on" : L"off");
                 }
             }
         }
@@ -414,7 +423,7 @@ int wmain(int argc, wchar_t** argv)
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     LogInit(L"Compositor");
 
-    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.3.2 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
+    if (argc >= 2) SS_INFO(L"ScreenSplitterCompositor 1.4.0 started: %s (PID %lu)", argv[1], GetCurrentProcessId());
 
     if (argc == 3 && _wcsicmp(argv[1], L"--run") == 0) return RunCompositor(argv[2]);
     if (argc == 3 && _wcsicmp(argv[1], L"--snapshot") == 0) return SaveSnapshot(argv[2]) ? ExitOk : ExitFatal;
@@ -425,7 +434,7 @@ int wmain(int argc, wchar_t** argv)
     }
     if (argc == 2 && _wcsicmp(argv[1], L"--probe") == 0) return RunProbe();
 
-    fwprintf(stderr, L"ScreenSplitterCompositor 1.3.2\n"
+    fwprintf(stderr, L"ScreenSplitterCompositor 1.4.0\n"
                      L"  --run <plan.txt> | --snapshot <file> | --restore <file> | --probe\n");
     return ExitUsage;
 }

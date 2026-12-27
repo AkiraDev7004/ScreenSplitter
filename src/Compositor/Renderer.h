@@ -62,6 +62,9 @@ namespace ss
         bool Initialize(const ActiveLayout& layout, HWND window, std::wstring& error);
         void Shutdown();
 
+        // Brightness, contrast, gamma and vibrance of everything on the screen.
+        void SetPicture(const Picture& picture);
+
         // Captures new frames and presents. Returns false on a fatal error
         // (caller recreates everything).
         bool RenderFrame(bool* presented = nullptr);
@@ -78,7 +81,9 @@ namespace ss
         const std::vector<RECT>& CollectChangedRects(CaptureSource& src, const DXGI_OUTDUPL_FRAME_INFO& info);
         void UpdateCursorFromFrame(CaptureSource& src, const DXGI_OUTDUPL_FRAME_INFO& info);
         void UploadCursorShape();
-        void DrawCursor();
+        bool PrepareScene();
+        void DrawScene();
+        void DrawCursor(ID3D11RenderTargetView* target);
         void UpdateCursorLive();
         void BuildCursorTexture(HCURSOR cursor);
         ComPtr<ID3D11Device> GetCaptureDevice(IDXGIAdapter1* adapter, ComPtr<ID3D11DeviceContext>& ctx);
@@ -103,6 +108,15 @@ namespace ss
         ComPtr<ID3D11SamplerState> m_Sampler;
         ComPtr<ID3D11BlendState> m_Blend;
         ComPtr<ID3D11Buffer> m_Constants;
+
+        // colour correction: the picture is composed in m_Scene and drawn through a shader.
+        // Without a correction all of this is unused and costs nothing.
+        Picture m_Picture;
+        ComPtr<ID3D11PixelShader> m_ColourPs;
+        ComPtr<ID3D11Buffer> m_ColourConstants;
+        ComPtr<ID3D11Texture2D> m_Scene;
+        ComPtr<ID3D11RenderTargetView> m_SceneRtv;
+        ComPtr<ID3D11ShaderResourceView> m_SceneSrv;
 
         std::map<LONGLONG, std::pair<ComPtr<ID3D11Device>, ComPtr<ID3D11DeviceContext>>> m_CaptureDevices;
         std::vector<std::unique_ptr<CaptureSource>> m_Sources;

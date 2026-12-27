@@ -197,23 +197,29 @@ internal sealed class LayoutController : IDisposable
         Settings.StartWithWindows = settings.StartWithWindows;
         Settings.GridSize = Math.Clamp(settings.GridSize, 0, 1000);
         Settings.CheckForUpdates = settings.CheckForUpdates;
-        bool lockChanged = Settings.LockCursorInGames != settings.LockCursorInGames;
+        var before = PlanOptions;
         Settings.LockCursorInGames = settings.LockCursorInGames;
+        Settings.Picture = settings.Picture ?? new PictureSettings();
         SaveSettings();
-        if (lockChanged) UpdatePlanOption();
+        if (!before.SequenceEqual(PlanOptions)) UpdatePlanOptions();
         return BuildStatus();
     }
 
-    private string LockCursorLine => "lockcursor " + (Settings.LockCursorInGames ? "1" : "0");
+    private string[] PlanOptions => ["lockcursor " + (Settings.LockCursorInGames ? "1" : "0"), (Settings.Picture ?? new PictureSettings()).ToPlanLine()];
 
-    /// <summary>The running compositor reads the changed file within a second.</summary>
-    private void UpdatePlanOption()
+    /// <summary>The running compositor reads the changed file at once.</summary>
+    private void UpdatePlanOptions()
     {
         try
         {
             if (!File.Exists(ServicePaths.PlanFile)) return;
-            var lines = File.ReadAllLines(ServicePaths.PlanFile).Where(l => !l.StartsWith("lockcursor", StringComparison.Ordinal)).Append(LockCursorLine);
-            File.WriteAllLines(ServicePaths.PlanFile, lines, new UTF8Encoding(false));
+            var lines = File.ReadAllLines(ServicePaths.PlanFile)
+                .Where(l => !l.StartsWith("lockcursor", StringComparison.Ordinal) && !l.StartsWith("picture", StringComparison.Ordinal))
+                .Concat(PlanOptions);
+            // Replaced in one step, so the compositor never reads half a file.
+            var temp = ServicePaths.PlanFile + ".new";
+            File.WriteAllLines(temp, lines, new UTF8Encoding(false));
+            File.Move(temp, ServicePaths.PlanFile, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Changing the plan failed: " + ex.Message); }
     }
@@ -349,7 +355,7 @@ internal sealed class LayoutController : IDisposable
         var plan = new StringBuilder();
         plan.AppendLine("version 1");
         plan.AppendLine("target " + layout.Target.DevicePath);
-        plan.AppendLine(LockCursorLine);
+        foreach (var option in PlanOptions) plan.AppendLine(option);
         for (int i = 0; i < layout.Monitors.Count; i++)
         {
             var m = layout.Monitors[i];

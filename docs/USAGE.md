@@ -21,7 +21,7 @@
 
 ## 1. Installation
 
-1. `ScreenSplitter-Setup-1.3.2.exe` ausführen und die UAC-Abfrage bestätigen.
+1. `ScreenSplitter-Setup-1.4.0.exe` ausführen und die UAC-Abfrage bestätigen.
 2. Option **„Mit Windows starten“** angehakt lassen, wenn das Layout nach jedem PC-Start automatisch aktiv sein soll.
 3. Das Setup installiert:
    - das Programm nach `C:\Program Files\ScreenSplitter`,
@@ -147,6 +147,13 @@ Steam, andere Launcher, Browser und normale Programme halten die Maus nie fest.
 Manche Spiele zeichnen einen eigenen Zeiger und verstecken den von Windows. Dann hilft auch im Fenster nur Alt+Tab.
 
 Abschalten: **Einstellungen › Maus in Spielen festhalten**. Die Änderung gilt sofort.
+
+### Bild: Gamma, Helligkeit, Kontrast, Farbe
+
+Die Farbregler der NVIDIA-Systemsteuerung zeigen bei aktivem Layout keine Wirkung. Nimm stattdessen die Regler
+links im Editor unter **Bild**. Sie wirken sofort und auf alle Monitore gleichzeitig. Ein höheres Gamma macht dunkle
+Stellen heller. **Zurücksetzen** stellt das normale Bild wieder her. Zuschauer eines Streams und Screenshots einzelner
+Monitore sehen die Änderung nicht.
 
 ### Updates
 
